@@ -1,17 +1,19 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod asset_cache;
 mod mouse_art;
 mod theme;
 mod tray;
 mod views;
 
+use asset_cache::MouseTextureCache;
 use atk_core::{AppSettings, DeviceCommand, DeviceWorker, ToastKind};
 use egui::{Color32, CornerRadius, RichText, Stroke, ViewportCommand, pos2, vec2};
 use std::sync::Arc;
 use std::time::Duration;
 use theme::{
-    ACCENT_ORANGE, BG_CANVAS, BG_ELEVATED, BG_SURFACE, BORDER_SUBTLE, STATUS_ERR, STATUS_OK,
-    TEXT_MUTED, TEXT_PRIMARY, TEXT_SECONDARY,
+    ATK_ORANGE, BG_CANVAS, BG_ELEVATED, BG_SIDEBAR, BG_SURFACE, BORDER_SUBTLE, STATUS_ERR,
+    STATUS_OK, TEXT_PRIMARY, TEXT_SECONDARY,
 };
 use tray::{SystemTray, TrayAction};
 use views::mouse_config::ConfigViewState;
@@ -25,6 +27,7 @@ struct AtkHubRebornApp {
     screen: Screen,
     config_state: ConfigViewState,
     tray: Option<SystemTray>,
+    textures: MouseTextureCache,
 }
 
 impl AtkHubRebornApp {
@@ -35,6 +38,7 @@ impl AtkHubRebornApp {
         let worker = DeviceWorker::spawn(repaint_cb);
         let settings = AppSettings::load();
         let tray = SystemTray::new();
+        let textures = MouseTextureCache::new();
 
         Self {
             worker,
@@ -42,15 +46,16 @@ impl AtkHubRebornApp {
             screen: Screen::Home,
             config_state: ConfigViewState::default(),
             tray,
+            textures,
         }
     }
 }
 
 impl eframe::App for AtkHubRebornApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.textures.poll_uploads(ctx);
         let snap = self.worker.snapshot();
 
-        // Update system tray tooltip & poll tray menu actions
         if let Some(ref mut tray) = self.tray {
             let tooltip = if let Some(ref id) = snap.identity {
                 if snap.battery.online {
@@ -77,50 +82,40 @@ impl eframe::App for AtkHubRebornApp {
             }
         }
 
-        // If user disconnected while in MouseConfig, fall back to Home
         if snap.identity.is_none() && self.screen == Screen::MouseConfig {
             self.screen = Screen::Home;
             self.config_state.synced_from_hw = false;
         }
 
-        // ── Top Bar ─────────────────────────────────────────────────────────
+        // ── Minimal ATK HUB Top Bar ─────────────────────────────────────────
         egui::TopBottomPanel::top("atk_topbar")
-            .exact_height(54.0)
+            .exact_height(50.0_f32)
             .frame(
                 egui::Frame::new()
-                    .fill(BG_SURFACE)
-                    .stroke(Stroke::new(1.0, BORDER_SUBTLE))
-                    .inner_margin(egui::Margin::symmetric(18, 10)),
+                    .fill(BG_SIDEBAR)
+                    .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+                    .inner_margin(egui::Margin::symmetric(18, 8)),
             )
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
-                    // Brand logo
-                    let (logo_rect, _) = ui.allocate_exact_size(vec2(22.0, 22.0), egui::Sense::hover());
-                    mouse_art::draw_atk_logo(ui.painter(), logo_rect.center(), 20.0, ACCENT_ORANGE);
+                    let (logo_rect, _) =
+                        ui.allocate_exact_size(vec2(20.0_f32, 20.0_f32), egui::Sense::hover());
+                    mouse_art::draw_atk_logo(
+                        ui.painter(),
+                        logo_rect.center(),
+                        18.0_f32,
+                        ATK_ORANGE,
+                    );
 
                     ui.label(
-                        RichText::new("ATK HUB")
-                            .size(16.0)
+                        RichText::new("ATK GEAR")
+                            .size(13.5_f32)
                             .strong()
                             .color(TEXT_PRIMARY),
                     );
-                    egui::Frame::new()
-                        .fill(BG_ELEVATED)
-                        .stroke(Stroke::new(1.0, BORDER_SUBTLE))
-                        .corner_radius(CornerRadius::same(6))
-                        .inner_margin(egui::Margin::symmetric(7, 2))
-                        .show(ui, |ui| {
-                            ui.label(
-                                RichText::new("REBORN")
-                                    .size(10.5)
-                                    .strong()
-                                    .color(ACCENT_ORANGE),
-                            );
-                        });
 
-                    ui.add_space(18.0);
+                    ui.add_space(20.0_f32);
 
-                    // Navigation pills
                     nav_pill(ui, "Inicio", self.screen == Screen::Home, || {
                         self.screen = Screen::Home;
                     });
@@ -131,16 +126,19 @@ impl eframe::App for AtkHubRebornApp {
                         });
                     }
 
-                    // Right controls
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let refresh_label = if snap.busy { "Sincronizando…" } else { "Actualizar" };
                         if ui
                             .add_enabled(
                                 !snap.busy,
-                                egui::Button::new(RichText::new(refresh_label).size(12.5))
-                                    .fill(BG_ELEVATED)
-                                    .stroke(Stroke::new(1.0, BORDER_SUBTLE))
-                                    .corner_radius(CornerRadius::same(7)),
+                                egui::Button::new(
+                                    RichText::new(refresh_label)
+                                        .size(12.5_f32)
+                                        .color(TEXT_SECONDARY),
+                                )
+                                .fill(BG_ELEVATED)
+                                .stroke(Stroke::NONE)
+                                .corner_radius(CornerRadius::same(7)),
                             )
                             .clicked()
                         {
@@ -154,29 +152,21 @@ impl eframe::App for AtkHubRebornApp {
                             } else {
                                 "Suspensión".to_string()
                             };
-                            egui::Frame::new()
-                                .fill(BG_ELEVATED)
-                                .stroke(Stroke::new(1.0, BORDER_SUBTLE))
-                                .corner_radius(CornerRadius::same(7))
-                                .inner_margin(egui::Margin::symmetric(10, 4))
-                                .show(ui, |ui| {
-                                    ui.horizontal(|ui| {
-                                        let (r, _) = ui.allocate_exact_size(vec2(26.0, 12.0), egui::Sense::hover());
-                                        mouse_art::draw_battery_icon(
-                                            ui.painter(),
-                                            pos2(r.left(), r.top()),
-                                            snap.battery.percent,
-                                            snap.battery.charging,
-                                            snap.battery.online,
-                                        );
-                                        ui.label(
-                                            RichText::new(bat_txt)
-                                                .size(12.5)
-                                                .strong()
-                                                .color(TEXT_PRIMARY),
-                                        );
-                                    });
-                                });
+                            ui.add_space(6.0_f32);
+                            ui.label(
+                                RichText::new(bat_txt)
+                                    .size(12.5_f32)
+                                    .color(TEXT_SECONDARY),
+                            );
+                            let (r, _) = ui
+                                .allocate_exact_size(vec2(26.0_f32, 12.0_f32), egui::Sense::hover());
+                            mouse_art::draw_battery_icon(
+                                ui.painter(),
+                                pos2(r.left(), r.top()),
+                                snap.battery.percent,
+                                snap.battery.charging,
+                                snap.battery.online,
+                            );
                         }
                     });
                 });
@@ -188,7 +178,13 @@ impl eframe::App for AtkHubRebornApp {
                 egui::CentralPanel::default()
                     .frame(egui::Frame::new().fill(BG_CANVAS))
                     .show(ctx, |ui| {
-                        if home::show_home(ui, &snap, &mut self.settings, &self.worker) {
+                        if home::show_home(
+                            ui,
+                            &snap,
+                            &mut self.settings,
+                            &self.worker,
+                            &mut self.textures,
+                        ) {
                             self.screen = Screen::MouseConfig;
                         }
                     });
@@ -200,32 +196,32 @@ impl eframe::App for AtkHubRebornApp {
                     &mut self.settings,
                     &self.worker,
                     &mut self.config_state,
+                    &mut self.textures,
                 );
             }
         }
 
-        // ── Floating Toast Notification (auto-fades after 3.2s) ─────────────
+        // ── Subtle Toast Notification ───────────────────────────────────────
         if let Some(ref toast) = snap.last_toast {
-            if toast.created_at.elapsed() < Duration::from_millis(3200) {
-                let accent = match toast.kind {
+            if toast.created_at.elapsed() < Duration::from_millis(2800) {
+                let border = match toast.kind {
                     ToastKind::Success => STATUS_OK,
                     ToastKind::Error => STATUS_ERR,
-                    ToastKind::Info => ACCENT_ORANGE,
+                    ToastKind::Info => BORDER_SUBTLE,
                 };
                 egui::Area::new(egui::Id::new("atk_toast"))
-                    .anchor(egui::Align2::RIGHT_BOTTOM, vec2(-18.0, -18.0))
+                    .anchor(egui::Align2::RIGHT_BOTTOM, vec2(-18.0_f32, -18.0_f32))
                     .interactable(false)
                     .show(ctx, |ui| {
                         egui::Frame::new()
                             .fill(BG_SURFACE)
-                            .stroke(Stroke::new(1.0, accent))
-                            .corner_radius(CornerRadius::same(10))
+                            .stroke(Stroke::new(1.0_f32, border))
+                            .corner_radius(CornerRadius::same(9))
                             .inner_margin(egui::Margin::symmetric(14, 9))
                             .show(ui, |ui| {
                                 ui.label(
                                     RichText::new(&toast.message)
-                                        .size(12.5)
-                                        .strong()
+                                        .size(12.5_f32)
                                         .color(TEXT_PRIMARY),
                                 );
                             });
@@ -234,7 +230,6 @@ impl eframe::App for AtkHubRebornApp {
             }
         }
 
-        // Gentle tray/state tick every 500ms while idle (near-0% CPU)
         ctx.request_repaint_after(Duration::from_millis(500));
     }
 }
@@ -242,17 +237,16 @@ impl eframe::App for AtkHubRebornApp {
 fn nav_pill(ui: &mut egui::Ui, label: &str, active: bool, on_click: impl FnOnce()) {
     let btn = egui::Button::new(
         RichText::new(label)
-            .size(13.0)
-            .strong()
+            .size(13.0_f32)
             .color(if active { Color32::WHITE } else { TEXT_SECONDARY }),
     )
-    .fill(if active { BG_ELEVATED } else { Color32::TRANSPARENT })
-    .stroke(if active {
-        Stroke::new(1.0, ACCENT_ORANGE)
+    .fill(if active {
+        BG_ELEVATED
     } else {
-        Stroke::NONE
+        Color32::TRANSPARENT
     })
-    .corner_radius(CornerRadius::same(8));
+    .stroke(Stroke::NONE)
+    .corner_radius(CornerRadius::same(7));
 
     if ui.add(btn).clicked() {
         on_click();
@@ -269,8 +263,8 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("ATK HUB Reborn")
-            .with_inner_size([1160.0, 740.0])
-            .with_min_inner_size([960.0, 620.0])
+            .with_inner_size([1160.0_f32, 740.0_f32])
+            .with_min_inner_size([960.0_f32, 620.0_f32])
             .with_icon(icon),
         ..Default::default()
     };

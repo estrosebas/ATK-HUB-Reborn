@@ -84,6 +84,35 @@ impl AsarReader {
             .cloned()
             .collect()
     }
+
+    /// Resolve a Vite-bundled mouse asset like `../assets/device/mouse/a9/black.webp`
+    /// by inspecting `static/image-utils-*.js` inside `main/app.asar`.
+    pub fn read_mapped_mouse_asset(&self, asset_path: &str) -> Option<Vec<u8>> {
+        let utils_key = self.find_first("static/image-utils-", ".js")?;
+        let js_bytes = self.read_file(&utils_key)?;
+        let js = std::str::from_utf8(&js_bytes).ok()?;
+
+        // Locate `"../assets/device/mouse/a9/black.webp":VAR`
+        let needle = format!("\"{asset_path}\":");
+        let idx = js.find(&needle)?;
+        let after = &js[idx + needle.len()..];
+        let var_name: String = after
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '$')
+            .collect();
+        if var_name.is_empty() {
+            return None;
+        }
+
+        // Locate `VAR=new URL("filename.webp",import.meta.url).href`
+        let url_needle = format!("{var_name}=new URL(\"");
+        let u_idx = js.find(&url_needle)?;
+        let u_after = &js[u_idx + url_needle.len()..];
+        let end_quote = u_after.find('"')?;
+        let hashed_file = &u_after[..end_quote];
+
+        self.read_file(&format!("static/{hashed_file}"))
+    }
 }
 
 fn walk_files(node: &Value, prefix: &str, out: &mut HashMap<String, EntryMeta>) {

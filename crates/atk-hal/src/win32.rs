@@ -150,3 +150,105 @@ pub fn find_atk_main_asar() -> Option<PathBuf> {
     }
     None
 }
+
+/// Lightweight native WinHTTP HTTPS GET helper (zero OpenSSL / reqwest bloat).
+#[cfg(windows)]
+pub fn http_get_bytes(host: &str, path: &str) -> Result<Vec<u8>, String> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Networking::WinHttp::{
+        WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_FLAG_SECURE, WinHttpCloseHandle,
+        WinHttpConnect, WinHttpOpen, WinHttpOpenRequest, WinHttpQueryDataAvailable,
+        WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest,
+    };
+
+    let to_wide = |s: &str| -> Vec<u16> {
+        OsStr::new(s)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
+    };
+
+    let ua = to_wide("ATK-HUB-Reborn/0.1");
+    let host_w = to_wide(host);
+    let path_w = to_wide(path);
+    let method_w = to_wide("GET");
+
+    unsafe {
+        let session = WinHttpOpen(
+            ua.as_ptr(),
+            WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
+            std::ptr::null(),
+            std::ptr::null(),
+            0,
+        );
+        if session.is_null() {
+            return Err("WinHttpOpen failed".into());
+        }
+
+        let connect = WinHttpConnect(session, host_w.as_ptr(), 443, 0);
+        if connect.is_null() {
+            WinHttpCloseHandle(session);
+            return Err("WinHttpConnect failed".into());
+        }
+
+        let request = WinHttpOpenRequest(
+            connect,
+            method_w.as_ptr(),
+            path_w.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            std::ptr::null(),
+            WINHTTP_FLAG_SECURE,
+        );
+        if request.is_null() {
+            WinHttpCloseHandle(connect);
+            WinHttpCloseHandle(session);
+            return Err("WinHttpOpenRequest failed".into());
+        }
+
+        let ok = WinHttpSendRequest(request, std::ptr::null(), 0, std::ptr::null(), 0, 0, 0) != 0
+            && WinHttpReceiveResponse(request, std::ptr::null_mut()) != 0;
+
+        let mut out = Vec::new();
+        if ok {
+            loop {
+                let mut avail: u32 = 0;
+                if WinHttpQueryDataAvailable(request, &mut avail) == 0 || avail == 0 {
+                    break;
+                }
+                let mut chunk = vec![0u8; avail as usize];
+                let mut read: u32 = 0;
+                if WinHttpReadData(
+                    request,
+                    chunk.as_mut_ptr() as *mut _,
+                    avail,
+                    &mut read,
+                ) == 0
+                    || read == 0
+                {
+                    break;
+                }
+                out.extend_from_slice(&chunk[..read as usize]);
+                if out.len() > 8 * 1024 * 1024 {
+                    break;
+                }
+            }
+        }
+
+        WinHttpCloseHandle(request);
+        WinHttpCloseHandle(connect);
+        WinHttpCloseHandle(session);
+
+        if out.is_empty() {
+            Err("empty HTTP response".into())
+        } else {
+            Ok(out)
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub fn http_get_bytes(_host: &str, _path: &str) -> Result<Vec<u8>, String> {
+    Err("WinHTTP only available on Windows".into())
+}
