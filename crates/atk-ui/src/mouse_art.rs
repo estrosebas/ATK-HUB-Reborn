@@ -1,6 +1,10 @@
 use crate::theme::{ATK_ORANGE, STATUS_ERR, STATUS_OK, STATUS_WARN, TEXT_PRIMARY, TEXT_SECONDARY};
+use crate::views::ConfigTab;
 use atk_protocol::MouseSkin;
-use egui::{Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Stroke, TextureHandle, Vec2, pos2, vec2};
+use egui::{
+    Align2, Color32, CornerRadius, FontId, Painter, Pos2, Rect, Stroke, TextureHandle, Vec2, pos2,
+    vec2,
+};
 
 /// Draw the ATK lightning bolt brand emblem.
 pub fn draw_atk_logo(painter: &Painter, center: Pos2, size: f32, color: Color32) {
@@ -33,11 +37,11 @@ pub fn draw_wireless_icon(painter: &Painter, center: Pos2, size: f32, color: Col
                 base.y + radius * angle.sin(),
             ));
         }
-        painter.add(egui::Shape::line(pts, Stroke::new(1.4_f32, color)));
+        painter.add(egui::Shape::line(pts, Stroke::new(1.3_f32, color)));
     }
 }
 
-/// Draw a crisp horizontal battery gauge with dynamic fill color.
+/// Draw a crisp horizontal battery gauge.
 pub fn draw_battery_icon(
     painter: &Painter,
     top_left: Pos2,
@@ -45,10 +49,10 @@ pub fn draw_battery_icon(
     charging: bool,
     online: bool,
 ) {
-    let body = Rect::from_min_size(top_left, vec2(22.0_f32, 11.0_f32));
+    let body = Rect::from_min_size(top_left, vec2(20.0_f32, 10.0_f32));
     let tip = Rect::from_min_size(
-        pos2(body.right() + 1.0_f32, body.top() + 3.0_f32),
-        vec2(2.5_f32, 5.0_f32),
+        pos2(body.right() + 1.0_f32, body.top() + 2.5_f32),
+        vec2(2.0_f32, 5.0_f32),
     );
 
     let border_col = if online {
@@ -59,7 +63,7 @@ pub fn draw_battery_icon(
     painter.rect_stroke(
         body,
         CornerRadius::same(2),
-        Stroke::new(1.2_f32, border_col),
+        Stroke::new(1.1_f32, border_col),
         egui::StrokeKind::Inside,
     );
     painter.rect_filled(tip, CornerRadius::same(1), border_col);
@@ -72,17 +76,153 @@ pub fn draw_battery_icon(
         } else if percent <= 30 {
             STATUS_WARN
         } else {
-            Color32::from_rgb(220, 224, 232)
+            Color32::from_rgb(225, 229, 236)
         };
         let frac = (percent as f32 / 100.0_f32).clamp(0.05_f32, 1.0_f32);
-        let inner = body.shrink(2.2_f32);
+        let inner = body.shrink(2.0_f32);
         let fill_rect = Rect::from_min_size(inner.min, vec2(inner.width() * frac, inner.height()));
         painter.rect_filled(fill_rect, CornerRadius::same(1), fill_col);
     }
 }
 
-/// Draw the real ATK mouse product render (.webp texture) if loaded,
-/// falling back cleanly to a minimal silhouette while decoding.
+/// Crisp minimalist monochrome vector icons matching ATK HUB's 8 sidebar entries.
+pub fn draw_sidebar_icon(painter: &Painter, center: Pos2, tab: ConfigTab, color: Color32) {
+    let st = Stroke::new(1.3_f32, color);
+    match tab {
+        ConfigTab::Buttons => {
+            // Minimal mouse outline
+            let r = Rect::from_center_size(center, vec2(10.0_f32, 14.0_f32));
+            painter.rect_stroke(r, CornerRadius::same(5), st, egui::StrokeKind::Inside);
+            painter.line_segment(
+                [pos2(center.x, r.top() + 2.5_f32), pos2(center.x, r.top() + 6.0_f32)],
+                st,
+            );
+        }
+        ConfigTab::Macros => {
+            // Terminal `>_` box
+            let r = Rect::from_center_size(center, vec2(13.0_f32, 11.0_f32));
+            painter.rect_stroke(r, CornerRadius::same(2), st, egui::StrokeKind::Inside);
+            painter.line_segment(
+                [pos2(center.x - 3.5_f32, center.y - 2.0_f32), pos2(center.x - 1.0_f32, center.y)],
+                st,
+            );
+            painter.line_segment(
+                [pos2(center.x - 1.0_f32, center.y), pos2(center.x - 3.5_f32, center.y + 2.0_f32)],
+                st,
+            );
+            painter.line_segment(
+                [pos2(center.x + 0.5_f32, center.y + 2.0_f32), pos2(center.x + 3.5_f32, center.y + 2.0_f32)],
+                st,
+            );
+        }
+        ConfigTab::Dpi => {
+            // Square with 4 inner dots
+            let r = Rect::from_center_size(center, vec2(12.0_f32, 12.0_f32));
+            painter.rect_stroke(r, CornerRadius::same(2), st, egui::StrokeKind::Inside);
+            for (dx, dy) in [(-2.2_f32, -2.2_f32), (2.2_f32, -2.2_f32), (-2.2_f32, 2.2_f32), (2.2_f32, 2.2_f32)] {
+                painter.circle_filled(pos2(center.x + dx, center.y + dy), 1.1_f32, color);
+            }
+        }
+        ConfigTab::Performance => {
+            // Speedometer gauge arc + needle
+            let mut pts = Vec::with_capacity(11);
+            for i in 0..=10 {
+                let a = std::f32::consts::PI * (0.9_f32 + (i as f32 / 10.0_f32) * 1.2_f32);
+                pts.push(pos2(center.x + 6.0_f32 * a.cos(), center.y + 1.0_f32 + 6.0_f32 * a.sin()));
+            }
+            painter.add(egui::Shape::line(pts, st));
+            painter.line_segment(
+                [pos2(center.x, center.y + 2.0_f32), pos2(center.x + 3.5_f32, center.y - 2.5_f32)],
+                st,
+            );
+        }
+        ConfigTab::Parameters => {
+            // 3 horizontal sliders
+            for (i, knob_x) in [(-2.5_f32), 2.5_f32, -1.0_f32].iter().enumerate() {
+                let y = center.y - 4.0_f32 + (i as f32) * 4.0_f32;
+                painter.line_segment([pos2(center.x - 6.0_f32, y), pos2(center.x + 6.0_f32, y)], st);
+                painter.circle_filled(pos2(center.x + *knob_x, y), 1.6_f32, color);
+            }
+        }
+        ConfigTab::Advanced => {
+            // Circle with small bolt
+            painter.circle_stroke(center, 6.2_f32, st);
+            draw_atk_logo(painter, center, 6.5_f32, color);
+        }
+        ConfigTab::Profiles => {
+            // 2x2 grid squares
+            for (dx, dy) in [(-3.2_f32, -3.2_f32), (3.2_f32, -3.2_f32), (-3.2_f32, 3.2_f32), (3.2_f32, 3.2_f32)] {
+                let r = Rect::from_center_size(pos2(center.x + dx, center.y + dy), vec2(4.6_f32, 4.6_f32));
+                painter.rect_stroke(r, CornerRadius::same(1), st, egui::StrokeKind::Inside);
+            }
+        }
+        ConfigTab::Other => {
+            // Minimal gear (outer ring + inner ring)
+            painter.circle_stroke(center, 5.5_f32, st);
+            painter.circle_stroke(center, 2.2_f32, st);
+        }
+    }
+}
+
+/// Crisp monochrome toolbar icons for the top navbar.
+pub fn draw_navbar_icon(painter: &Painter, center: Pos2, kind: &str, color: Color32) {
+    let st = Stroke::new(1.35_f32, color);
+    match kind {
+        "home_back" => {
+            // Curved return arrow like ATK HUB's `Inicio` icon
+            painter.line_segment(
+                [pos2(center.x - 4.5_f32, center.y - 1.5_f32), pos2(center.x + 3.5_f32, center.y - 1.5_f32)],
+                st,
+            );
+            painter.line_segment(
+                [pos2(center.x - 4.5_f32, center.y - 1.5_f32), pos2(center.x - 1.5_f32, center.y - 4.2_f32)],
+                st,
+            );
+            painter.line_segment(
+                [pos2(center.x - 4.5_f32, center.y - 1.5_f32), pos2(center.x - 1.5_f32, center.y + 1.2_f32)],
+                st,
+            );
+            painter.line_segment(
+                [pos2(center.x + 3.5_f32, center.y - 1.5_f32), pos2(center.x + 3.5_f32, center.y + 3.5_f32)],
+                st,
+            );
+            painter.line_segment(
+                [pos2(center.x - 2.0_f32, center.y + 3.5_f32), pos2(center.x + 3.5_f32, center.y + 3.5_f32)],
+                st,
+            );
+        }
+        "wallpaper" => {
+            // Frame with mountain/sun icon (theme / wallpaper)
+            let r = Rect::from_center_size(center, vec2(14.0_f32, 12.0_f32));
+            painter.rect_stroke(r, CornerRadius::same(2), st, egui::StrokeKind::Inside);
+            painter.circle_filled(pos2(center.x - 3.0_f32, center.y - 2.0_f32), 1.3_f32, color);
+            painter.line_segment(
+                [pos2(r.left() + 2.0_f32, r.bottom() - 2.0_f32), pos2(center.x + 1.0_f32, center.y)],
+                st,
+            );
+            painter.line_segment(
+                [pos2(center.x + 1.0_f32, center.y), pos2(r.right() - 2.0_f32, r.bottom() - 2.0_f32)],
+                st,
+            );
+        }
+        "refresh" => {
+            let mut pts = Vec::with_capacity(14);
+            for i in 0..=12 {
+                let a = -0.5_f32 + (i as f32 / 12.0_f32) * 4.8_f32;
+                pts.push(pos2(center.x + 5.5_f32 * a.cos(), center.y + 5.5_f32 * a.sin()));
+            }
+            painter.add(egui::Shape::line(pts, st));
+            painter.circle_filled(pos2(center.x + 4.8_f32, center.y - 2.6_f32), 1.5_f32, color);
+        }
+        "settings" => {
+            painter.circle_stroke(center, 5.8_f32, st);
+            painter.circle_stroke(center, 2.2_f32, st);
+        }
+        _ => {}
+    }
+}
+
+/// Draw the real ATK mouse product render (.webp texture) if loaded.
 pub fn draw_mouse_visual(
     painter: &Painter,
     center: Pos2,
@@ -108,8 +248,11 @@ pub fn draw_dashed_ring(painter: &Painter, center: Pos2, radius: f32, color: Col
     let dots = 16;
     for i in 0..dots {
         let angle = (i as f32 / dots as f32) * std::f32::consts::TAU;
-        let pt = pos2(center.x + radius * angle.cos(), center.y + radius * angle.sin());
-        painter.circle_filled(pt, 1.5_f32, color);
+        let pt = pos2(
+            center.x + radius * angle.cos(),
+            center.y + radius * angle.sin(),
+        );
+        painter.circle_filled(pt, 1.45_f32, color);
     }
 }
 
@@ -122,50 +265,48 @@ pub fn draw_atk_callout_pill(
     top_label: &str,
     bottom_value: &str,
 ) {
-    let w = 132.0_f32;
-    let h = 46.0_f32;
+    let w = 114.0_f32;
+    let h = 44.0_f32;
     let rect = if align_left {
         Rect::from_min_size(pos2(anchor.x, anchor.y - h * 0.5_f32), vec2(w, h))
     } else {
         Rect::from_min_size(pos2(anchor.x - w, anchor.y - h * 0.5_f32), vec2(w, h))
     };
 
-    // Subtle soft drop shadow
     painter.rect_filled(
         rect.translate(vec2(0.0_f32, 3.0_f32)),
-        CornerRadius::same(8),
+        CornerRadius::same(7),
         Color32::from_rgba_unmultiplied(0, 0, 0, 95),
     );
-    // Translucent matte dark pill (exact ATK HUB look, no neon border)
     painter.rect_filled(
         rect,
-        CornerRadius::same(8),
-        Color32::from_rgba_unmultiplied(44, 46, 52, 236),
+        CornerRadius::same(7),
+        Color32::from_rgba_unmultiplied(48, 50, 56, 226),
     );
     painter.rect_stroke(
         rect,
-        CornerRadius::same(8),
+        CornerRadius::same(7),
         Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 16)),
         egui::StrokeKind::Inside,
     );
 
     let (tx, align) = if align_left {
-        (rect.left() + 12.0_f32, Align2::LEFT_TOP)
+        (rect.left() + 10.0_f32, Align2::LEFT_TOP)
     } else {
-        (rect.right() - 12.0_f32, Align2::RIGHT_TOP)
+        (rect.right() - 10.0_f32, Align2::RIGHT_TOP)
     };
     painter.text(
         pos2(tx, rect.top() + 7.0_f32),
         align,
         top_label,
-        FontId::proportional(11.0_f32),
+        FontId::proportional(10.5_f32),
         TEXT_SECONDARY,
     );
     painter.text(
-        pos2(tx, rect.top() + 23.0_f32),
+        pos2(tx, rect.top() + 22.0_f32),
         align,
         bottom_value,
-        FontId::proportional(13.0_f32),
+        FontId::proportional(12.5_f32),
         TEXT_PRIMARY,
     );
 }

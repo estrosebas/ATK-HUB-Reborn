@@ -5,14 +5,24 @@ use std::path::PathBuf;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppSettings {
     pub skin: MouseSkin,
+    #[serde(default = "default_wallpaper")]
+    pub wallpaper_id: String,
+    #[serde(default)]
+    pub custom_wallpaper_path: Option<String>,
     pub minimize_to_tray: bool,
     pub auto_poll_battery: bool,
+}
+
+fn default_wallpaper() -> String {
+    "liweitan".to_string()
 }
 
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
             skin: MouseSkin::White,
+            wallpaper_id: default_wallpaper(),
+            custom_wallpaper_path: None,
             minimize_to_tray: true,
             auto_poll_battery: true,
         }

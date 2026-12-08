@@ -1,24 +1,29 @@
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Stroke, Style, Visuals};
 
-// Neutral matte ATK HUB dark palette (no AI glow/neon tint)
+// Matte dark fallback when wallpaper = "default"
 pub const BG_CANVAS: Color32 = Color32::from_rgb(13, 14, 17); // #0D0E11
-pub const BG_SIDEBAR: Color32 = Color32::from_rgb(19, 20, 23); // #131417
-pub const BG_SURFACE: Color32 = Color32::from_rgb(24, 25, 29); // #18191D
-pub const BG_ELEVATED: Color32 = Color32::from_rgb(34, 36, 41); // #222429
-pub const BG_HOVER: Color32 = Color32::from_rgb(44, 47, 54); // #2C2F36
-pub const BORDER_SUBTLE: Color32 = Color32::from_rgb(42, 44, 50); // #2A2C32
-pub const BORDER_HOVER: Color32 = Color32::from_rgb(92, 96, 108); // #5C606C
 
-// Crisp white active control fill (real ATK HUB style)
+// Translucent glass layers (premultiplied RGBA) that let full-bleed wallpapers shine through
+pub const GLASS_NAV: Color32 = Color32::from_rgba_premultiplied(6, 8, 14, 150);
+pub const GLASS_SIDEBAR: Color32 = Color32::from_rgba_premultiplied(7, 9, 17, 178);
+pub const GLASS_SURFACE: Color32 = Color32::from_rgba_premultiplied(12, 15, 24, 182);
+pub const GLASS_PILL: Color32 = Color32::from_rgba_premultiplied(22, 22, 22, 22);
+pub const GLASS_PILL_ACTIVE: Color32 = Color32::from_rgba_premultiplied(34, 34, 34, 34);
+pub const GLASS_ELEVATED: Color32 = Color32::from_rgba_premultiplied(29, 32, 42, 210);
+
+pub const HAIRLINE: Color32 = Color32::from_rgba_premultiplied(22, 22, 22, 22);
+pub const HAIRLINE_HOVER: Color32 = Color32::from_rgba_premultiplied(64, 64, 64, 64);
+
+// Crisp white active control fill
 pub const ACTIVE_BG: Color32 = Color32::from_rgb(243, 244, 246);
 pub const ACTIVE_FG: Color32 = Color32::from_rgb(17, 18, 21);
 
-// ATK signature orange — reserved strictly for the logo bolt & mouse button rings
+// ATK signature orange — strictly for logo bolt & mouse button dashed rings
 pub const ATK_ORANGE: Color32 = Color32::from_rgb(249, 115, 22);
 
-pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(243, 244, 246);
-pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(156, 163, 175);
-pub const TEXT_MUTED: Color32 = Color32::from_rgb(107, 114, 128);
+pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(241, 244, 249);
+pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(172, 180, 194);
+pub const TEXT_MUTED: Color32 = Color32::from_rgb(120, 128, 144);
 
 pub const STATUS_OK: Color32 = Color32::from_rgb(34, 197, 94);
 pub const STATUS_WARN: Color32 = Color32::from_rgb(245, 158, 11);
@@ -37,31 +42,32 @@ pub fn install_theme(ctx: &egui::Context) {
     ctx.set_fonts(fonts);
 
     let mut visuals = Visuals::dark();
-    visuals.panel_fill = BG_CANVAS;
-    visuals.window_fill = BG_SURFACE;
-    visuals.extreme_bg_color = Color32::from_rgb(10, 11, 13);
-    visuals.faint_bg_color = BG_ELEVATED;
+    visuals.panel_fill = Color32::TRANSPARENT;
+    visuals.window_fill = Color32::from_rgba_unmultiplied(16, 20, 32, 242);
+    visuals.window_stroke = Stroke::new(1.0_f32, HAIRLINE);
+    visuals.extreme_bg_color = Color32::from_rgba_unmultiplied(12, 15, 24, 200);
+    visuals.faint_bg_color = GLASS_PILL;
     visuals.selection.bg_fill = ACTIVE_BG;
     visuals.selection.stroke = Stroke::new(1.0_f32, ACTIVE_FG);
 
-    visuals.widgets.noninteractive.bg_fill = BG_SURFACE;
+    visuals.widgets.noninteractive.bg_fill = Color32::TRANSPARENT;
     visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, TEXT_PRIMARY);
-    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, BORDER_SUBTLE);
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, HAIRLINE);
     visuals.widgets.noninteractive.corner_radius = CornerRadius::same(8);
 
-    visuals.widgets.inactive.bg_fill = BG_ELEVATED;
+    visuals.widgets.inactive.bg_fill = GLASS_PILL;
     visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, TEXT_PRIMARY);
-    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, BORDER_SUBTLE);
+    visuals.widgets.inactive.bg_stroke = Stroke::NONE;
     visuals.widgets.inactive.corner_radius = CornerRadius::same(8);
 
-    visuals.widgets.hovered.bg_fill = BG_HOVER;
+    visuals.widgets.hovered.bg_fill = GLASS_PILL_ACTIVE;
     visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, Color32::WHITE);
-    visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, BORDER_HOVER);
+    visuals.widgets.hovered.bg_stroke = Stroke::NONE;
     visuals.widgets.hovered.corner_radius = CornerRadius::same(8);
 
     visuals.widgets.active.bg_fill = ACTIVE_BG;
     visuals.widgets.active.fg_stroke = Stroke::new(1.0_f32, ACTIVE_FG);
-    visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, ACTIVE_BG);
+    visuals.widgets.active.bg_stroke = Stroke::NONE;
     visuals.widgets.active.corner_radius = CornerRadius::same(8);
 
     let mut style = Style::default();
@@ -71,7 +77,7 @@ pub fn install_theme(ctx: &egui::Context) {
     ctx.set_style(style);
 }
 
-/// Understated ATK-style toggle switch (neutral white when on, matte grey when off).
+/// Understated ATK-style toggle switch.
 pub fn toggle_switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
     let desired_size = egui::vec2(40.0_f32, 22.0_f32);
     let (rect, mut response) = ui.allocate_exact_size(desired_size, egui::Sense::click());
@@ -85,12 +91,12 @@ pub fn toggle_switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
         let bg = if *on {
             Color32::from_rgb(236, 238, 242)
         } else {
-            Color32::from_rgb(48, 51, 59)
+            Color32::from_rgba_unmultiplied(255, 255, 255, 36)
         };
         let knob = if *on {
             Color32::from_rgb(17, 18, 21)
         } else {
-            Color32::from_rgb(185, 190, 200)
+            Color32::from_rgb(200, 206, 216)
         };
         ui.painter().rect_filled(rect, radius, bg);
         let circle_x = egui::lerp((rect.left() + radius)..=(rect.right() - radius), how_on);
@@ -100,11 +106,11 @@ pub fn toggle_switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
     response
 }
 
-/// Clean flat card matching ATK HUB right-panel sections.
-pub fn card_frame() -> egui::Frame {
+/// Subtle translucent flat section (no heavy opaque box border).
+pub fn flat_section() -> egui::Frame {
     egui::Frame::new()
-        .fill(BG_SURFACE)
-        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
-        .corner_radius(CornerRadius::same(12))
+        .fill(GLASS_SURFACE)
+        .stroke(Stroke::new(1.0_f32, HAIRLINE))
+        .corner_radius(CornerRadius::same(10))
         .inner_margin(egui::Margin::same(16))
 }
