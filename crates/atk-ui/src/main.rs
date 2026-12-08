@@ -8,7 +8,7 @@ mod views;
 
 use asset_cache::{AssetCache, WALLPAPER_PRESETS, draw_cover_wallpaper};
 use atk_core::{AppSettings, DeviceCommand, DeviceWorker, ToastKind};
-use egui::{Align2, Color32, CornerRadius, FontId, Order, RichText, Sense, Stroke, ViewportCommand, pos2, vec2};
+use egui::{Align2, Color32, CornerRadius, FontId, RichText, Sense, Stroke, ViewportCommand, pos2, vec2};
 use std::sync::Arc;
 use std::time::Duration;
 use theme::{
@@ -100,18 +100,21 @@ impl eframe::App for AtkHubRebornApp {
             )
             .cloned();
 
-        let bg_painter = ctx.layer_painter(egui::LayerId::new(
-            Order::Background,
-            egui::Id::new("atk_wallpaper_layer"),
-        ));
+        // `LayerId::background()` is guaranteed by egui to render behind all panels/windows
+        let bg_painter = ctx.layer_painter(egui::LayerId::background());
         bg_painter.rect_filled(screen_rect, CornerRadius::ZERO, BG_CANVAS);
         if let Some(ref tex) = wall_tex {
             draw_cover_wallpaper(&bg_painter, screen_rect, tex);
-            // Subtle dark scrim so translucent glass and text stay razor sharp
+            // Darken bright wallpapers slightly so white UI stays legible
+            let scrim_alpha = if matches!(self.settings.wallpaper_id.as_str(), "liweitan" | "metal") {
+                135
+            } else {
+                48
+            };
             bg_painter.rect_filled(
                 screen_rect,
                 CornerRadius::ZERO,
-                Color32::from_rgba_unmultiplied(6, 10, 20, 42),
+                Color32::from_rgba_unmultiplied(6, 10, 20, scrim_alpha),
             );
         }
 

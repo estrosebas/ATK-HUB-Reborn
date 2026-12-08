@@ -57,6 +57,24 @@ pub const WALLPAPER_PRESETS: &[WallpaperPreset] = &[
         cdn_path: Some("/device/ossAssets/theme-background/metal.png"),
         cache_file: "metal.png",
     },
+    WallpaperPreset {
+        id: "moon",
+        label_es: "Luna",
+        cdn_path: Some("/device/ossAssets/theme-background/moon.webp"),
+        cache_file: "moon.webp",
+    },
+    WallpaperPreset {
+        id: "yinling",
+        label_es: "Ala Plateada",
+        cdn_path: Some("/device/ossAssets/theme-background/yinling.png"),
+        cache_file: "yinling.png",
+    },
+    WallpaperPreset {
+        id: "hong",
+        label_es: "Arcoíris",
+        cdn_path: Some("/device/ossAssets/theme-background/hong.png"),
+        cache_file: "hong.png",
+    },
 ];
 
 enum DecodedKind {
