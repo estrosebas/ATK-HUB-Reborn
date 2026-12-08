@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/atk-hal",
+    "crates/atk-protocol",
+    "crates/atk-core",
+    "crates/atk-ui",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["estrosebas"]
+repository = "https://github.com/estrosebas/ATK-HUB-Reborn"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

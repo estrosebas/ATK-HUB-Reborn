@@ -1,0 +1,8 @@
+[package]
+name = "atk-protocol"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+atk-hal = { path = "../atk-hal" }
+serde = { version = "1", features = ["derive"] }
