@@ -72,6 +72,7 @@ pub enum DeviceCommand {
     SetSensorMode(SensorMode),
     SetWin32PointerSpeed(u32),
     SetWin32WheelLines(u32),
+    SetWin32WheelPage(bool),
     SetWin32EnhancePrecision(bool),
     Shutdown,
 }
@@ -262,8 +263,35 @@ fn handle_command(
             if atk_hal::set_wheel_scroll_lines(v) {
                 if let Ok(mut g) = snapshot.lock() {
                     g.win32.wheel_scroll_lines = v;
+                    g.win32.wheel_scroll_page = false;
                 }
                 push_toast(snapshot, ToastKind::Success, format!("Líneas de rueda: {v}"));
+                repaint();
+            }
+            return;
+        }
+        DeviceCommand::SetWin32WheelPage(is_page) => {
+            let lines = if is_page {
+                u32::MAX
+            } else {
+                snapshot
+                    .lock()
+                    .map(|g| g.win32.wheel_scroll_lines.max(1))
+                    .unwrap_or(3)
+            };
+            if atk_hal::set_wheel_scroll_lines(lines) {
+                if let Ok(mut g) = snapshot.lock() {
+                    g.win32.wheel_scroll_page = is_page;
+                }
+                push_toast(
+                    snapshot,
+                    ToastKind::Success,
+                    if is_page {
+                        "Rueda: desplazar una página"
+                    } else {
+                        "Rueda: desplazar por líneas"
+                    },
+                );
                 repaint();
             }
             return;
@@ -406,12 +434,16 @@ fn handle_command(
             )
         }),
         DeviceCommand::SetLinearCorrection(en) => drv.set_linear_correction(en).map(|_| {
+            let actual = drv
+                .get_current_config()
+                .map(|c| c.linear_correction)
+                .unwrap_or(en);
             if let Ok(mut g) = snapshot.lock() {
-                g.config.linear_correction = en;
+                g.config.linear_correction = actual;
             }
             format!(
-                "Ajuste de ángulo {}",
-                if en { "activado" } else { "desactivado" }
+                "Corrección de línea recta {}",
+                if actual { "activada" } else { "desactivada" }
             )
         }),
         DeviceCommand::SetDebounceMs(ms) => drv.set_debounce_ms(ms).map(|_| {

@@ -683,161 +683,533 @@ fn show_dpi_view(
     });
 }
 
+/// Exact 1:1 2-column `Ajustes de parámetros` matching the user's ATK HUB screenshot!
 fn show_parameters_view(
     ui: &mut egui::Ui,
     snap: &DeviceSnapshot,
     worker: &DeviceWorker,
     state: &mut ConfigViewState,
 ) {
-    open_content_wrapper(ui, "Ajustes de parámetros", |ui| {
-        flat_section().show(ui, |ui| {
-            ui.label(
-                RichText::new("Altura de despegue (LOD)")
-                    .size(14.0_f32)
-                    .strong()
-                    .color(TEXT_PRIMARY),
-            );
-            ui.add_space(8.0_f32);
-            ui.horizontal(|ui| {
-                for lod in LodLevel::ALL {
-                    let active = snap.config.lod == lod;
-                    if ui
-                        .add(
-                            egui::Button::new(
-                                RichText::new(lod.label_es())
-                                    .size(12.5_f32)
-                                    .strong()
-                                    .color(if active { ACTIVE_FG } else { TEXT_PRIMARY }),
-                            )
-                            .min_size(vec2(140.0_f32, 34.0_f32))
-                            .fill(if active { ACTIVE_BG } else { GLASS_PILL })
-                            .stroke(Stroke::NONE)
-                            .corner_radius(CornerRadius::same(7)),
-                        )
-                        .clicked()
-                        && !active
-                    {
-                        worker.send(DeviceCommand::SetLod(lod));
-                    }
-                }
-            });
-        });
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(20, 18))
+        .show(ui, |ui| {
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                let total_w = ui.available_width();
+                let gap = 16.0_f32;
+                let col_w = ((total_w - gap) * 0.5_f32).max(340.0_f32);
 
-        ui.add_space(14.0_f32);
+                ui.horizontal_top(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
 
-        flat_section().show(ui, |ui| {
-            let mut ms = snap.config.motion_sync;
-            setting_toggle_row(
-                ui,
-                "Motion Sync",
-                "Sincroniza las lecturas del sensor con los intervalos USB.",
-                &mut ms,
-            );
-            if ms != snap.config.motion_sync {
-                worker.send(DeviceCommand::SetMotionSync(ms));
-            }
-            draw_hairline(ui);
+                    // ── LEFT COLUMN ─────────────────────────────────────────
+                    ui.allocate_ui_with_layout(
+                        vec2(col_w, 0.0_f32),
+                        egui::Layout::top_down(egui::Align::LEFT),
+                        |ui| {
+                            // 1. Sensor algorithm switches (3 stacked inner dark-glass rows)
+                            flat_section()
+                                .inner_margin(egui::Margin::same(12))
+                                .show(ui, |ui| {
+                                    ui.set_width(ui.available_width());
 
-            let mut rc = snap.config.ripple_control;
-            setting_toggle_row(
-                ui,
-                "Control de ondulación (Ripple)",
-                "Suaviza el temblor a valores de DPI muy altos.",
-                &mut rc,
-            );
-            if rc != snap.config.ripple_control {
-                worker.send(DeviceCommand::SetRippleControl(rc));
-            }
-            draw_hairline(ui);
+                                    let mut ms = snap.config.motion_sync;
+                                    param_switch_box(
+                                        ui,
+                                        "Sincronización de movimiento",
+                                        "Suaviza el movimiento del ratón mediante corrección algorítmica para trayectorias más precisas, añadiendo una latencia mínima.",
+                                        &mut ms,
+                                    );
+                                    if ms != snap.config.motion_sync {
+                                        worker.send(DeviceCommand::SetMotionSync(ms));
+                                    }
 
-            let mut lc = snap.config.linear_correction;
-            setting_toggle_row(
-                ui,
-                "Ajuste de ángulo (Angle Snapping)",
-                "Corrige ligeras desviaciones al trazar líneas rectas.",
-                &mut lc,
-            );
-            if lc != snap.config.linear_correction {
-                worker.send(DeviceCommand::SetLinearCorrection(lc));
-            }
-        });
+                                    ui.add_space(8.0_f32);
 
-        ui.add_space(14.0_f32);
+                                    let mut lc = snap.config.linear_correction;
+                                    param_switch_box(
+                                        ui,
+                                        "Corrección de línea recta",
+                                        "Corrige las desviaciones al mover el ratón en línea recta para lograr un trazo totalmente recto, ideal para diseño y dibujo.",
+                                        &mut lc,
+                                    );
+                                    if lc != snap.config.linear_correction {
+                                        worker.send(DeviceCommand::SetLinearCorrection(lc));
+                                    }
 
-        flat_section().show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new("Tiempo antirrebote (Debounce)")
-                        .size(14.0_f32)
-                        .strong()
-                        .color(TEXT_PRIMARY),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(
-                        RichText::new(format!("{} ms", snap.config.debounce_ms))
-                            .size(13.0_f32)
-                            .strong()
-                            .color(TEXT_PRIMARY),
+                                    ui.add_space(8.0_f32);
+
+                                    let mut rc = snap.config.ripple_control;
+                                    param_switch_box(
+                                        ui,
+                                        "Corrección de ondulación",
+                                        "Corrección algorítmica para movimientos a alta velocidad que elimina las vibraciones onduladas.",
+                                        &mut rc,
+                                    );
+                                    if rc != snap.config.ripple_control {
+                                        worker.send(DeviceCommand::SetRippleControl(rc));
+                                    }
+                                });
+
+                            ui.add_space(14.0_f32);
+
+                            // 2. Retraso antirrebote de botones (exact 7 segmented pills!)
+                            flat_section().show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.label(
+                                    RichText::new("Retraso antirrebote de botones")
+                                        .size(13.5_f32)
+                                        .strong()
+                                        .color(TEXT_PRIMARY),
+                                );
+                                ui.add_space(2.0_f32);
+                                ui.label(
+                                    RichText::new("Evita activaciones repetidas o falsas provocadas por pulsaciones rápidas o vibración de los botones")
+                                        .size(11.5_f32)
+                                        .color(TEXT_SECONDARY),
+                                );
+                                ui.add_space(12.0_f32);
+
+                                let debounces: &[u8] = &[0, 1, 2, 4, 8, 15, 20];
+                                egui::Frame::new()
+                                    .fill(GLASS_PILL)
+                                    .corner_radius(CornerRadius::same(7))
+                                    .inner_margin(egui::Margin::same(2))
+                                    .show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.spacing_mut().item_spacing.x = 2.0_f32;
+                                            let seg_w = (ui.available_width()
+                                                - (debounces.len() as f32 - 1.0_f32) * 2.0_f32)
+                                                / debounces.len() as f32;
+                                            for &ms in debounces {
+                                                let active = snap.config.debounce_ms == ms;
+                                                let resp = ui.add_sized(
+                                                    vec2(seg_w.max(36.0_f32), 28.0_f32),
+                                                    egui::Button::new(
+                                                        RichText::new(format!("{ms}ms"))
+                                                            .size(12.0_f32)
+                                                            .color(if active {
+                                                                ACTIVE_FG
+                                                            } else {
+                                                                TEXT_SECONDARY
+                                                            }),
+                                                    )
+                                                    .fill(if active {
+                                                        ACTIVE_BG
+                                                    } else {
+                                                        Color32::TRANSPARENT
+                                                    })
+                                                    .stroke(Stroke::NONE)
+                                                    .corner_radius(CornerRadius::same(6)),
+                                                );
+                                                if resp.clicked() && !active {
+                                                    state.draft_debounce = ms;
+                                                    worker.send(DeviceCommand::SetDebounceMs(ms));
+                                                }
+                                            }
+                                        });
+                                    });
+                            });
+
+                            ui.add_space(14.0_f32);
+
+                            // 3. Tiempo de reposo (exact 8 segmented pills!)
+                            flat_section().show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.label(
+                                    RichText::new("Tiempo de reposo")
+                                        .size(13.5_f32)
+                                        .strong()
+                                        .color(TEXT_PRIMARY),
+                                );
+                                ui.add_space(2.0_f32);
+                                ui.label(
+                                    RichText::new("El ratón entrará automáticamente en reposo secundario tras un período de inactividad para reducir el consumo y prolongar la batería (que se apague la luz del receptor no tiene relación con esta función)")
+                                        .size(11.5_f32)
+                                        .color(TEXT_SECONDARY),
+                                );
+                                ui.add_space(12.0_f32);
+
+                                let sleeps: &[(u16, &str)] = &[
+                                    (30, "30s"),
+                                    (60, "1min"),
+                                    (120, "2min"),
+                                    (180, "3min"),
+                                    (300, "5min"),
+                                    (1200, "20min"),
+                                    (1500, "25min"),
+                                    (1800, "30min"),
+                                ];
+                                egui::Frame::new()
+                                    .fill(GLASS_PILL)
+                                    .corner_radius(CornerRadius::same(7))
+                                    .inner_margin(egui::Margin::same(2))
+                                    .show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.spacing_mut().item_spacing.x = 2.0_f32;
+                                            let seg_w = (ui.available_width()
+                                                - (sleeps.len() as f32 - 1.0_f32) * 2.0_f32)
+                                                / sleeps.len() as f32;
+                                            for &(sec, label) in sleeps {
+                                                let active = snap.config.sensor_sleep_sec == sec;
+                                                let resp = ui.add_sized(
+                                                    vec2(seg_w.max(36.0_f32), 28.0_f32),
+                                                    egui::Button::new(
+                                                        RichText::new(label)
+                                                            .size(11.5_f32)
+                                                            .color(if active {
+                                                                ACTIVE_FG
+                                                            } else {
+                                                                TEXT_SECONDARY
+                                                            }),
+                                                    )
+                                                    .fill(if active {
+                                                        ACTIVE_BG
+                                                    } else {
+                                                        Color32::TRANSPARENT
+                                                    })
+                                                    .stroke(Stroke::NONE)
+                                                    .corner_radius(CornerRadius::same(6)),
+                                                );
+                                                if resp.clicked() && !active {
+                                                    worker.send(DeviceCommand::SetSleepTimeSec(sec));
+                                                }
+                                            }
+                                        });
+                                    });
+                            });
+                        },
+                    );
+
+                    // ── RIGHT COLUMN ────────────────────────────────────────
+                    ui.allocate_ui_with_layout(
+                        vec2(col_w, 0.0_f32),
+                        egui::Layout::top_down(egui::Align::LEFT),
+                        |ui| {
+                            // 1. Altura LOD (`1mm | 2mm` + side-profile mouse graphic)
+                            flat_section().show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.horizontal(|ui| {
+                                    ui.vertical(|ui| {
+                                        let left_w = (ui.available_width() - 132.0_f32).max(180.0_f32);
+                                        ui.set_width(left_w);
+                                        ui.label(
+                                            RichText::new("Altura LOD")
+                                                .size(13.5_f32)
+                                                .strong()
+                                                .color(TEXT_PRIMARY),
+                                        );
+                                        ui.add_space(4.0_f32);
+                                        ui.label(
+                                            RichText::new("Distancia máxima de funcionamiento entre la base del ratón y la superficie")
+                                                .size(11.5_f32)
+                                                .color(TEXT_SECONDARY),
+                                        );
+                                        ui.add_space(14.0_f32);
+
+                                        egui::Frame::new()
+                                            .fill(GLASS_PILL)
+                                            .corner_radius(CornerRadius::same(7))
+                                            .inner_margin(egui::Margin::same(2))
+                                            .show(ui, |ui| {
+                                                ui.horizontal(|ui| {
+                                                    ui.spacing_mut().item_spacing.x = 2.0_f32;
+                                                    let half = (ui.available_width() - 2.0_f32) * 0.5_f32;
+                                                    let is_1mm = snap.config.lod == LodLevel::Low07mm;
+                                                    let is_2mm = !is_1mm;
+                                                    if ui
+                                                        .add_sized(
+                                                            vec2(half, 30.0_f32),
+                                                            egui::Button::new(
+                                                                RichText::new("1mm")
+                                                                    .size(12.5_f32)
+                                                                    .color(if is_1mm {
+                                                                        ACTIVE_FG
+                                                                    } else {
+                                                                        TEXT_SECONDARY
+                                                                    }),
+                                                            )
+                                                            .fill(if is_1mm {
+                                                                ACTIVE_BG
+                                                            } else {
+                                                                Color32::TRANSPARENT
+                                                            })
+                                                            .stroke(Stroke::NONE)
+                                                            .corner_radius(CornerRadius::same(6)),
+                                                        )
+                                                        .clicked()
+                                                        && !is_1mm
+                                                    {
+                                                        worker.send(DeviceCommand::SetLod(LodLevel::Low07mm));
+                                                    }
+                                                    if ui
+                                                        .add_sized(
+                                                            vec2(half, 30.0_f32),
+                                                            egui::Button::new(
+                                                                RichText::new("2mm")
+                                                                    .size(12.5_f32)
+                                                                    .color(if is_2mm {
+                                                                        ACTIVE_FG
+                                                                    } else {
+                                                                        TEXT_SECONDARY
+                                                                    }),
+                                                            )
+                                                            .fill(if is_2mm {
+                                                                ACTIVE_BG
+                                                            } else {
+                                                                Color32::TRANSPARENT
+                                                            })
+                                                            .stroke(Stroke::NONE)
+                                                            .corner_radius(CornerRadius::same(6)),
+                                                        )
+                                                        .clicked()
+                                                        && !is_2mm
+                                                    {
+                                                        worker.send(DeviceCommand::SetLod(LodLevel::Med10mm));
+                                                    }
+                                                });
+                                            });
+                                    });
+
+                                    // Minimal white side-profile mouse LOD illustration
+                                    let (lod_r, _) = ui.allocate_exact_size(
+                                        vec2(120.0_f32, 92.0_f32),
+                                        Sense::hover(),
+                                    );
+                                    draw_lod_side_mouse(
+                                        ui.painter(),
+                                        lod_r,
+                                        snap.config.lod != LodLevel::Low07mm,
+                                    );
+                                });
+                            });
+
+                            ui.add_space(14.0_f32);
+
+                            // 2. Ajustes de la rueda de Windows
+                            flat_section().show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.label(
+                                    RichText::new("Ajustes de la rueda de Windows")
+                                        .size(13.5_f32)
+                                        .strong()
+                                        .color(TEXT_PRIMARY),
+                                );
+                                ui.add_space(10.0_f32);
+
+                                let line_mode = !snap.win32.wheel_scroll_page;
+                                // Option 1: Desplazar una línea + stepper
+                                egui::Frame::new()
+                                    .fill(GLASS_PILL)
+                                    .stroke(Stroke::new(
+                                        1.0_f32,
+                                        if line_mode {
+                                            Color32::from_rgba_unmultiplied(255, 255, 255, 160)
+                                        } else {
+                                            HAIRLINE
+                                        },
+                                    ))
+                                    .corner_radius(CornerRadius::same(8))
+                                    .inner_margin(egui::Margin::symmetric(12, 10))
+                                    .show(ui, |ui| {
+                                        ui.set_width(ui.available_width());
+                                        ui.horizontal(|ui| {
+                                            if ui.radio(line_mode, "").clicked() && !line_mode {
+                                                worker.send(DeviceCommand::SetWin32WheelPage(false));
+                                            }
+                                            ui.vertical(|ui| {
+                                                ui.label(
+                                                    RichText::new("Desplazar una línea")
+                                                        .size(13.0_f32)
+                                                        .strong()
+                                                        .color(TEXT_PRIMARY),
+                                                );
+                                                ui.label(
+                                                    RichText::new("Número de líneas por desplazamiento")
+                                                        .size(11.0_f32)
+                                                        .color(TEXT_SECONDARY),
+                                                );
+                                            });
+                                            ui.with_layout(
+                                                egui::Layout::right_to_left(egui::Align::Center),
+                                                |ui| {
+                                                    ui.label(
+                                                        RichText::new("Fila")
+                                                            .size(12.5_f32)
+                                                            .color(TEXT_PRIMARY),
+                                                    );
+                                                    let cur = snap.win32.wheel_scroll_lines;
+                                                    if ui
+                                                        .add_sized(
+                                                            vec2(22.0_f32, 24.0_f32),
+                                                            egui::Button::new("+").fill(GLASS_PILL_ACTIVE),
+                                                        )
+                                                        .clicked()
+                                                    {
+                                                        let next = (cur + 1).min(20);
+                                                        state.draft_win_wheel = next;
+                                                        worker.send(DeviceCommand::SetWin32WheelLines(next));
+                                                    }
+                                                    ui.label(
+                                                        RichText::new(format!("{cur}"))
+                                                            .size(13.0_f32)
+                                                            .strong()
+                                                            .color(TEXT_PRIMARY),
+                                                    );
+                                                    if ui
+                                                        .add_sized(
+                                                            vec2(22.0_f32, 24.0_f32),
+                                                            egui::Button::new("−").fill(GLASS_PILL_ACTIVE),
+                                                        )
+                                                        .clicked()
+                                                    {
+                                                        let next = cur.saturating_sub(1).max(1);
+                                                        state.draft_win_wheel = next;
+                                                        worker.send(DeviceCommand::SetWin32WheelLines(next));
+                                                    }
+                                                },
+                                            );
+                                        });
+                                    });
+
+                                ui.add_space(8.0_f32);
+
+                                // Option 2: Desplazar una página
+                                let page_mode = snap.win32.wheel_scroll_page;
+                                egui::Frame::new()
+                                    .fill(GLASS_PILL)
+                                    .stroke(Stroke::new(
+                                        1.0_f32,
+                                        if page_mode {
+                                            Color32::from_rgba_unmultiplied(255, 255, 255, 160)
+                                        } else {
+                                            HAIRLINE
+                                        },
+                                    ))
+                                    .corner_radius(CornerRadius::same(8))
+                                    .inner_margin(egui::Margin::symmetric(12, 11))
+                                    .show(ui, |ui| {
+                                        ui.set_width(ui.available_width());
+                                        ui.horizontal(|ui| {
+                                            if ui.radio(page_mode, "").clicked() && !page_mode {
+                                                worker.send(DeviceCommand::SetWin32WheelPage(true));
+                                            }
+                                            ui.label(
+                                                RichText::new("Desplazar una página")
+                                                    .size(13.0_f32)
+                                                    .color(TEXT_PRIMARY),
+                                            );
+                                        });
+                                    });
+                            });
+
+                            ui.add_space(14.0_f32);
+
+                            // 3. Velocidad del puntero de Windows
+                            flat_section().show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new("Velocidad del puntero de Windows")
+                                            .size(13.5_f32)
+                                            .strong()
+                                            .color(TEXT_PRIMARY),
+                                    );
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            ui.label(
+                                                RichText::new(format!("{}/20", state.draft_win_speed))
+                                                    .size(12.0_f32)
+                                                    .color(TEXT_SECONDARY),
+                                            );
+                                        },
+                                    );
+                                });
+                                ui.add_space(2.0_f32);
+                                ui.label(
+                                    RichText::new("Esta función se vincula a los ajustes de Windows, no a la configuración del ratón")
+                                        .size(11.5_f32)
+                                        .color(TEXT_SECONDARY),
+                                );
+                                ui.add_space(12.0_f32);
+                                ui.spacing_mut().slider_width = (ui.available_width() - 48.0_f32).max(160.0_f32);
+                                let resp = ui.add(
+                                    egui::Slider::new(&mut state.draft_win_speed, 1..=20)
+                                        .show_value(false),
+                                );
+                                if resp.drag_stopped() && state.draft_win_speed != snap.win32.pointer_speed {
+                                    worker.send(DeviceCommand::SetWin32PointerSpeed(state.draft_win_speed));
+                                }
+                            });
+                        },
                     );
                 });
             });
-            ui.add_space(6.0_f32);
-            let resp = ui.add(egui::Slider::new(&mut state.draft_debounce, 0..=20).suffix(" ms"));
-            if resp.drag_stopped()
-                || (resp.lost_focus() && state.draft_debounce != snap.config.debounce_ms)
-            {
-                worker.send(DeviceCommand::SetDebounceMs(state.draft_debounce));
-            }
+        });
+}
 
-            draw_hairline(ui);
-
+fn param_switch_box(ui: &mut egui::Ui, title: &str, subtitle: &str, value: &mut bool) {
+    egui::Frame::new()
+        .fill(GLASS_PILL)
+        .corner_radius(CornerRadius::same(8))
+        .inner_margin(egui::Margin::symmetric(14, 12))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new("Tiempo de suspensión del sensor")
-                        .size(14.0_f32)
-                        .strong()
-                        .color(TEXT_PRIMARY),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.vertical(|ui| {
+                    ui.set_max_width(ui.available_width() - 56.0_f32);
                     ui.label(
-                        RichText::new(format_sleep_time(snap.config.sensor_sleep_sec))
-                            .size(13.0_f32)
+                        RichText::new(title)
+                            .size(13.5_f32)
                             .strong()
                             .color(TEXT_PRIMARY),
                     );
+                    ui.add_space(2.0_f32);
+                    ui.label(RichText::new(subtitle).size(11.5_f32).color(TEXT_SECONDARY));
+                });
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    toggle_switch(ui, value);
                 });
             });
-            ui.add_space(8.0_f32);
-            ui.horizontal_wrapped(|ui| {
-                for &(sec, label) in &[
-                    (30u16, "30 s"),
-                    (60, "1 min"),
-                    (120, "2 min"),
-                    (300, "5 min"),
-                    (600, "10 min"),
-                    (1800, "30 min"),
-                ] {
-                    let active = snap.config.sensor_sleep_sec == sec;
-                    if ui
-                        .add(
-                            egui::Button::new(
-                                RichText::new(label)
-                                    .size(12.5_f32)
-                                    .color(if active { ACTIVE_FG } else { TEXT_PRIMARY }),
-                            )
-                            .fill(if active { ACTIVE_BG } else { GLASS_PILL })
-                            .stroke(Stroke::NONE)
-                            .corner_radius(CornerRadius::same(7)),
-                        )
-                        .clicked()
-                        && !active
-                    {
-                        worker.send(DeviceCommand::SetSleepTimeSec(sec));
-                    }
-                }
-            });
         });
-    });
+}
+
+/// Minimal white side-profile mouse-over-surface illustration matching ATK HUB's Altura LOD card.
+fn draw_lod_side_mouse(painter: &egui::Painter, rect: egui::Rect, high_lod: bool) {
+    let base_y = rect.bottom() - 18.0_f32;
+    let lift = if high_lod { 18.0_f32 } else { 10.0_f32 };
+    let mouse_y = base_y - lift;
+    let cx = rect.center().x;
+
+    // Dotted surface line
+    let dots = 18;
+    for i in 0..=dots {
+        let x = egui::lerp(rect.left() + 6.0_f32..=rect.right() - 6.0_f32, i as f32 / dots as f32);
+        painter.circle_filled(pos2(x, base_y), 1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 110));
+    }
+
+    // Minimal mouse side dome silhouette
+    let shell = egui::Rect::from_center_size(pos2(cx, mouse_y - 11.0_f32), vec2(62.0_f32, 22.0_f32));
+    let st = Stroke::new(1.3_f32, Color32::from_rgba_unmultiplied(240, 244, 252, 210));
+    painter.rect_stroke(
+        shell,
+        CornerRadius {
+            nw: 16,
+            ne: 14,
+            sw: 4,
+            se: 4,
+        },
+        st,
+        egui::StrokeKind::Inside,
+    );
+    // Horizontal side accent line
+    painter.line_segment(
+        [pos2(shell.left() + 4.0_f32, shell.bottom() - 6.0_f32), pos2(shell.right() - 4.0_f32, shell.bottom() - 6.0_f32)],
+        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(240, 244, 252, 130)),
+    );
+
+    // Vertical double-headed height arrow between mouse base and dotted surface
+    painter.line_segment([pos2(cx, mouse_y + 1.0_f32), pos2(cx, base_y - 2.0_f32)], st);
 }
 
 fn show_advanced_view(ui: &mut egui::Ui, snap: &DeviceSnapshot, worker: &DeviceWorker) {

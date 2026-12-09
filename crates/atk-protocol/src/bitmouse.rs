@@ -286,6 +286,11 @@ impl<T: HidTransport> BitMouseDriver<T> {
                 cfg.active_dpi_index = active_idx;
                 cfg.dpi_stage_count = stage_count.clamp(1, 8);
                 if !stages.is_empty() {
+                    if cfg.current_dpi == 0 {
+                        if let Some(st) = stages.get(active_idx as usize) {
+                            cfg.current_dpi = st.x_dpi;
+                        }
+                    }
                     cfg.dpi_stages = stages;
                 }
             }
@@ -672,5 +677,18 @@ mod tests {
                 st.color_rgb[2]
             );
         }
+
+        // Round-trip test of SetLinearCorrection (toggle on -> read back -> restore original)
+        let orig_lc = cfg.linear_correction;
+        let test_val = !orig_lc;
+        println!("Testing set_linear_correction({test_val})...");
+        drv.set_linear_correction(test_val).expect("set_linear_correction");
+        let after = drv.get_current_config().expect("get_current_config after");
+        println!("After toggle: linear_correction={} (expected {test_val})", after.linear_correction);
+        drv.set_linear_correction(orig_lc).expect("restore linear_correction");
+        let restored = drv.get_current_config().expect("get_current_config restored");
+        println!("Restored: linear_correction={} (expected {orig_lc})", restored.linear_correction);
+        assert_eq!(after.linear_correction, test_val);
+        assert_eq!(restored.linear_correction, orig_lc);
     }
 }

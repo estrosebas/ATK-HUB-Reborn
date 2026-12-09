@@ -566,8 +566,8 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_title("ATK HUB Reborn")
             .with_decorations(false)
-            .with_inner_size([1240.0_f32, 740.0_f32])
-            .with_min_inner_size([1000.0_f32, 640.0_f32])
+            .with_inner_size([1400.0_f32, 840.0_f32])
+            .with_min_inner_size([1100.0_f32, 700.0_f32])
             .with_icon(icon),
         ..Default::default()
     };

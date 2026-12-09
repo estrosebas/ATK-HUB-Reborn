@@ -7,6 +7,8 @@ pub struct Win32MouseSettings {
     pub pointer_speed: u32,
     /// Lines scrolled per wheel notch (1..=100, default 3).
     pub wheel_scroll_lines: u32,
+    /// True when Windows wheel scroll is set to "One screen at a time" (`0xFFFFFFFF`).
+    pub wheel_scroll_page: bool,
     /// Windows "Enhance pointer precision" (mouse acceleration).
     pub enhance_pointer_precision: bool,
 }
@@ -16,6 +18,7 @@ impl Default for Win32MouseSettings {
         Self {
             pointer_speed: 10,
             wheel_scroll_lines: 3,
+            wheel_scroll_page: false,
             enhance_pointer_precision: false,
         }
     }
@@ -47,9 +50,11 @@ pub fn get_win32_mouse_settings() -> Win32MouseSettings {
         );
     }
 
+    let is_page = wheel == u32::MAX;
     Win32MouseSettings {
         pointer_speed: speed.clamp(1, 20),
-        wheel_scroll_lines: wheel.clamp(1, 100),
+        wheel_scroll_lines: if is_page { 3 } else { wheel.clamp(1, 100) },
+        wheel_scroll_page: is_page,
         enhance_pointer_precision: mouse_params[2] != 0,
     }
 }
@@ -85,11 +90,15 @@ pub fn set_wheel_scroll_lines(lines: u32) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         SPI_SETWHEELSCROLLLINES, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SystemParametersInfoW,
     };
-    let clamped = lines.clamp(1, 100);
+    let val = if lines == u32::MAX {
+        u32::MAX
+    } else {
+        lines.clamp(1, 100)
+    };
     unsafe {
         SystemParametersInfoW(
             SPI_SETWHEELSCROLLLINES,
-            clamped,
+            val,
             std::ptr::null_mut(),
             SPIF_UPDATEINIFILE | SPIF_SENDCHANGE,
         ) != 0
