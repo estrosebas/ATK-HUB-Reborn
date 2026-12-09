@@ -1,0 +1,85 @@
+name: Release ATK HUB Reborn
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión semver sin 'v' (ej: 0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Windows Release
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release version and tag
+        id: meta
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $ver = "${{ inputs.version }}".Trim().TrimStart('v', 'V')
+            $tag = "v$ver"
+          } else {
+            $tag = "${{ github.ref_name }}".Trim()
+            $ver = $tag.TrimStart('v', 'V')
+          }
+          if ($ver -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Versión inválida '$ver'. Usa formato MAJOR.MINOR.PATCH (ej: 0.1.0)."
+          }
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Releasing $tag (version=$ver)"
+
+      - name: Sync version into workspace Cargo.toml
+        run: |
+          $ver = "${{ steps.meta.outputs.version }}"
+          $cargoPath = "Cargo.toml"
+          $cargo = Get-Content $cargoPath -Raw -Encoding UTF8
+          $cargo = $cargo -replace '(?m)^version\s*=\s*"[^"]+"', "version = `"$ver`""
+          Set-Content $cargoPath $cargo -NoNewline -Encoding UTF8
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run unit tests & build release EXE
+        run: |
+          cargo test
+          cargo build --release
+
+      - name: Stage release artifacts & SHA256SUMS.txt
+        run: |
+          New-Item -ItemType Directory -Force -Path "release-dist" | Out-Null
+          $dstExe = "release-dist\ATK-HUB-Reborn.exe"
+          Copy-Item "target\release\ATK-HUB-Reborn.exe" $dstExe -Force
+          $sha = (Get-FileHash $dstExe -Algorithm SHA256).Hash.ToLower()
+          "$sha  ATK-HUB-Reborn.exe" | Set-Content "release-dist\SHA256SUMS.txt" -Encoding ASCII
+          Get-Content "release-dist\SHA256SUMS.txt"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ATK HUB Reborn ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          make_latest: true
+          files: |
+            release-dist/ATK-HUB-Reborn.exe
+            release-dist/SHA256SUMS.txt
