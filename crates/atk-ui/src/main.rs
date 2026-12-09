@@ -6,9 +6,12 @@ mod theme;
 mod tray;
 mod views;
 
-use asset_cache::{AssetCache, WALLPAPER_PRESETS, draw_cover_wallpaper};
+use asset_cache::{AssetCache, WALLPAPER_PRESETS, draw_cover_wallpaper, wallpaper_brightness};
 use atk_core::{AppSettings, DeviceCommand, DeviceWorker, ToastKind};
-use egui::{Align2, Color32, CornerRadius, FontId, RichText, Sense, Stroke, ViewportCommand, pos2, vec2};
+use egui::{
+    Align2, Color32, CornerRadius, FontId, ResizeDirection, RichText, Sense, Stroke,
+    ViewportCommand, pos2, vec2,
+};
 use std::sync::Arc;
 use std::time::Duration;
 use theme::{
@@ -100,60 +103,63 @@ impl eframe::App for AtkHubRebornApp {
             )
             .cloned();
 
-        // `LayerId::background()` is guaranteed by egui to render behind all panels/windows
         let bg_painter = ctx.layer_painter(egui::LayerId::background());
         bg_painter.rect_filled(screen_rect, CornerRadius::ZERO, BG_CANVAS);
         if let Some(ref tex) = wall_tex {
-            draw_cover_wallpaper(&bg_painter, screen_rect, tex);
-            // Darken bright wallpapers slightly so white UI stays legible
-            let scrim_alpha = if matches!(self.settings.wallpaper_id.as_str(), "liweitan" | "metal") {
-                135
-            } else {
-                48
-            };
-            bg_painter.rect_filled(
-                screen_rect,
-                CornerRadius::ZERO,
-                Color32::from_rgba_unmultiplied(6, 10, 20, scrim_alpha),
-            );
+            let bright = wallpaper_brightness(&self.settings.wallpaper_id);
+            draw_cover_wallpaper(&bg_painter, screen_rect, tex, bright);
         }
 
-        // ── Exact ATK HUB Translucent Top Navbar (48px) ─────────────────────
+        // ── Frameless ATK HUB Translucent Navbar (46px, draggable) ──────────
         egui::TopBottomPanel::top("atk_topbar")
-            .exact_height(48.0_f32)
+            .exact_height(46.0_f32)
             .frame(
                 egui::Frame::new()
                     .fill(GLASS_NAV)
                     .stroke(Stroke::new(1.0_f32, HAIRLINE))
-                    .inner_margin(egui::Margin::symmetric(14, 8)),
+                    .inner_margin(egui::Margin::symmetric(12, 8)),
             )
             .show(ctx, |ui| {
+                // Make the background of the navbar draggable to move the frameless window
+                let bar_rect = ui.max_rect();
+                let drag_resp = ui.interact(
+                    bar_rect,
+                    ui.id().with("atk_titlebar_drag"),
+                    Sense::click_and_drag(),
+                );
+                if drag_resp.drag_started_by(egui::PointerButton::Primary) {
+                    ctx.send_viewport_cmd(ViewportCommand::StartDrag);
+                }
+                if drag_resp.double_clicked() {
+                    let is_max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+                    ctx.send_viewport_cmd(ViewportCommand::Maximized(!is_max));
+                }
+
                 ui.horizontal_centered(|ui| {
-                    // Combined `[ATK bolt] ATK GEAR | [↩] Inicio` rounded pill (exact ATK HUB!)
+                    // Left pill: `[⚡ ATK GEAR | ↩ Inicio]`
                     let (brand_rect, brand_resp) =
-                        ui.allocate_exact_size(vec2(174.0_f32, 30.0_f32), Sense::click());
+                        ui.allocate_exact_size(vec2(170.0_f32, 28.0_f32), Sense::click());
                     let p = ui.painter();
                     let pill_fill = if self.screen == Screen::Home || brand_resp.hovered() {
                         GLASS_PILL_ACTIVE
                     } else {
                         GLASS_PILL
                     };
-                    p.rect_filled(brand_rect, CornerRadius::same(15), pill_fill);
+                    p.rect_filled(brand_rect, CornerRadius::same(14), pill_fill);
                     mouse_art::draw_atk_logo(
                         p,
-                        pos2(brand_rect.left() + 17.0_f32, brand_rect.center().y),
-                        16.0_f32,
+                        pos2(brand_rect.left() + 16.0_f32, brand_rect.center().y),
+                        15.0_f32,
                         ATK_ORANGE,
                     );
                     p.text(
-                        pos2(brand_rect.left() + 31.0_f32, brand_rect.center().y),
+                        pos2(brand_rect.left() + 29.0_f32, brand_rect.center().y),
                         Align2::LEFT_CENTER,
                         "ATK GEAR",
-                        FontId::proportional(11.5_f32),
+                        FontId::proportional(11.0_f32),
                         TEXT_PRIMARY,
                     );
-                    // Vertical separator
-                    let sep_x = brand_rect.left() + 100.0_f32;
+                    let sep_x = brand_rect.left() + 96.0_f32;
                     p.line_segment(
                         [
                             pos2(sep_x, brand_rect.top() + 7.0_f32),
@@ -168,10 +174,10 @@ impl eframe::App for AtkHubRebornApp {
                         TEXT_PRIMARY,
                     );
                     p.text(
-                        pos2(sep_x + 28.0_f32, brand_rect.center().y),
+                        pos2(sep_x + 27.0_f32, brand_rect.center().y),
                         Align2::LEFT_CENTER,
                         "Inicio",
-                        FontId::proportional(12.5_f32),
+                        FontId::proportional(12.0_f32),
                         TEXT_PRIMARY,
                     );
                     if brand_resp.hovered() {
@@ -186,24 +192,24 @@ impl eframe::App for AtkHubRebornApp {
                         if self.screen == Screen::MouseConfig {
                             ui.add_space(6.0_f32);
                             let (tab_rect, tab_resp) =
-                                ui.allocate_exact_size(vec2(146.0_f32, 30.0_f32), Sense::click());
+                                ui.allocate_exact_size(vec2(142.0_f32, 28.0_f32), Sense::click());
                             let p = ui.painter();
-                            p.rect_filled(tab_rect, CornerRadius::same(15), GLASS_PILL_ACTIVE);
+                            p.rect_filled(tab_rect, CornerRadius::same(14), GLASS_PILL_ACTIVE);
                             let short_name = if id.name.len() > 13 {
                                 format!("{}…", &id.name[..12])
                             } else {
                                 id.name.clone()
                             };
                             p.text(
-                                pos2(tab_rect.left() + 14.0_f32, tab_rect.center().y),
+                                pos2(tab_rect.left() + 13.0_f32, tab_rect.center().y),
                                 Align2::LEFT_CENTER,
                                 short_name,
-                                FontId::proportional(12.5_f32),
+                                FontId::proportional(12.0_f32),
                                 TEXT_PRIMARY,
                             );
 
                             let close_rect = egui::Rect::from_center_size(
-                                pos2(tab_rect.right() - 16.0_f32, tab_rect.center().y),
+                                pos2(tab_rect.right() - 15.0_f32, tab_rect.center().y),
                                 vec2(20.0_f32, 20.0_f32),
                             );
                             let close_resp = ui.interact(
@@ -215,7 +221,7 @@ impl eframe::App for AtkHubRebornApp {
                                 close_rect.center(),
                                 Align2::CENTER_CENTER,
                                 "×",
-                                FontId::proportional(14.5_f32),
+                                FontId::proportional(14.0_f32),
                                 if close_resp.hovered() {
                                     Color32::WHITE
                                 } else {
@@ -230,10 +236,40 @@ impl eframe::App for AtkHubRebornApp {
                         }
                     }
 
-                    // Right monochrome icon toolbar (exact ATK HUB icon rhythm)
+                    // Right side: native window controls (`─`, `□`, `×`) + divider + ATK toolbar icons
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing.x = 6.0_f32;
+                        ui.spacing_mut().item_spacing.x = 2.0_f32;
 
+                        // Close button `×`
+                        if window_ctrl_button(ui, "×", true, "Cerrar") {
+                            ctx.send_viewport_cmd(ViewportCommand::Close);
+                        }
+                        // Maximize / Restore `□`
+                        let is_max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+                        if window_ctrl_button(
+                            ui,
+                            if is_max { "❐" } else { "□" },
+                            false,
+                            if is_max { "Restaurar" } else { "Maximizar" },
+                        ) {
+                            ctx.send_viewport_cmd(ViewportCommand::Maximized(!is_max));
+                        }
+                        // Minimize `─`
+                        if window_ctrl_button(ui, "─", false, "Minimizar") {
+                            ctx.send_viewport_cmd(ViewportCommand::Minimized(true));
+                        }
+
+                        // Vertical hairline separator between window controls and toolbar icons
+                        ui.add_space(6.0_f32);
+                        let (sep_r, _) =
+                            ui.allocate_exact_size(vec2(1.0_f32, 16.0_f32), Sense::hover());
+                        ui.painter().line_segment(
+                            [sep_r.center_top(), sep_r.center_bottom()],
+                            Stroke::new(1.0_f32, HAIRLINE),
+                        );
+                        ui.add_space(6.0_f32);
+
+                        // ATK HUB toolbar icons
                         if navbar_icon_button(ui, "settings", "Otros ajustes") {
                             if snap.identity.is_some() {
                                 self.screen = Screen::MouseConfig;
@@ -282,13 +318,26 @@ impl eframe::App for AtkHubRebornApp {
             }
         }
 
+        // Subtle outer border + bottom-right resize grip for frameless window
+        let fg_painter = ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Foreground,
+            egui::Id::new("atk_window_border"),
+        ));
+        fg_painter.rect_stroke(
+            screen_rect,
+            CornerRadius::ZERO,
+            Stroke::new(1.0_f32, HAIRLINE),
+            egui::StrokeKind::Inside,
+        );
+        handle_frameless_resize(ctx, screen_rect);
+
         // ── Floating Wallpaper Picker Popover ───────────────────────────────
         if self.wallpaper_picker_open {
             egui::Window::new("Fondos de pantalla")
                 .collapsible(false)
                 .resizable(false)
-                .anchor(egui::Align2::RIGHT_TOP, vec2(-16.0_f32, 56.0_f32))
-                .default_width(290.0_f32)
+                .anchor(Align2::RIGHT_TOP, vec2(-16.0_f32, 54.0_f32))
+                .default_width(276.0_f32)
                 .show(ctx, |ui| {
                     ui.label(
                         RichText::new("Fondos oficiales de ATK HUB")
@@ -301,7 +350,7 @@ impl eframe::App for AtkHubRebornApp {
                         let active = self.settings.wallpaper_id == wp.id;
                         if ui
                             .add_sized(
-                                vec2(ui.available_width(), 30.0_f32),
+                                vec2(ui.available_width(), 29.0_f32),
                                 egui::Button::new(
                                     RichText::new(wp.label_es)
                                         .size(12.5_f32)
@@ -321,7 +370,7 @@ impl eframe::App for AtkHubRebornApp {
                     ui.add_space(8.0_f32);
                     if ui
                         .add_sized(
-                            vec2(ui.available_width(), 32.0_f32),
+                            vec2(ui.available_width(), 30.0_f32),
                             egui::Button::new(
                                 RichText::new("Elegir imagen local…")
                                     .size(12.5_f32)
@@ -344,10 +393,10 @@ impl eframe::App for AtkHubRebornApp {
                         }
                     }
 
-                    ui.add_space(6.0_f32);
+                    ui.add_space(4.0_f32);
                     if ui
                         .add_sized(
-                            vec2(ui.available_width(), 28.0_f32),
+                            vec2(ui.available_width(), 26.0_f32),
                             egui::Button::new(
                                 RichText::new("Cerrar")
                                     .size(12.0_f32)
@@ -396,11 +445,79 @@ impl eframe::App for AtkHubRebornApp {
     }
 }
 
-fn navbar_icon_button(ui: &mut egui::Ui, icon_kind: &str, tooltip: &str) -> bool {
-    let (rect, resp) = ui.allocate_exact_size(vec2(30.0_f32, 30.0_f32), Sense::click());
+fn handle_frameless_resize(ctx: &egui::Context, screen_rect: egui::Rect) {
+    let is_max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+    if is_max {
+        return;
+    }
+    let Some(pos) = ctx.input(|i| i.pointer.hover_pos()) else {
+        return;
+    };
+    let m = 5.0_f32;
+    let left = pos.x <= screen_rect.left() + m;
+    let right = pos.x >= screen_rect.right() - m;
+    let top = pos.y <= screen_rect.top() + m;
+    let bottom = pos.y >= screen_rect.bottom() - m;
+
+    let dir = match (left, right, top, bottom) {
+        (true, _, true, _) => Some(ResizeDirection::NorthWest),
+        (_, true, true, _) => Some(ResizeDirection::NorthEast),
+        (true, _, _, true) => Some(ResizeDirection::SouthWest),
+        (_, true, _, true) => Some(ResizeDirection::SouthEast),
+        (true, _, _, _) => Some(ResizeDirection::West),
+        (_, true, _, _) => Some(ResizeDirection::East),
+        (_, _, true, _) => Some(ResizeDirection::North),
+        (_, _, _, true) => Some(ResizeDirection::South),
+        _ => None,
+    };
+
+    if let Some(d) = dir {
+        let icon = match d {
+            ResizeDirection::North | ResizeDirection::South => egui::CursorIcon::ResizeVertical,
+            ResizeDirection::East | ResizeDirection::West => egui::CursorIcon::ResizeHorizontal,
+            ResizeDirection::NorthWest | ResizeDirection::SouthEast => egui::CursorIcon::ResizeNwSe,
+            ResizeDirection::NorthEast | ResizeDirection::SouthWest => egui::CursorIcon::ResizeNeSw,
+        };
+        ctx.set_cursor_icon(icon);
+        if ctx.input(|i| i.pointer.primary_pressed()) {
+            ctx.send_viewport_cmd(ViewportCommand::BeginResize(d));
+        }
+    }
+}
+
+fn window_ctrl_button(ui: &mut egui::Ui, glyph: &str, is_close: bool, tooltip: &str) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(vec2(30.0_f32, 28.0_f32), Sense::click());
     let p = ui.painter();
     if resp.hovered() {
-        p.rect_filled(rect, CornerRadius::same(7), GLASS_PILL_ACTIVE);
+        let hover_bg = if is_close {
+            Color32::from_rgba_unmultiplied(220, 48, 56, 200)
+        } else {
+            GLASS_PILL_ACTIVE
+        };
+        p.rect_filled(rect, CornerRadius::same(6), hover_bg);
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    p.text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        glyph,
+        FontId::proportional(13.5_f32),
+        if resp.hovered() {
+            Color32::WHITE
+        } else {
+            TEXT_PRIMARY
+        },
+    );
+    let clicked = resp.clicked();
+    resp.on_hover_text(tooltip);
+    clicked
+}
+
+fn navbar_icon_button(ui: &mut egui::Ui, icon_kind: &str, tooltip: &str) -> bool {
+    let (rect, resp) = ui.allocate_exact_size(vec2(28.0_f32, 28.0_f32), Sense::click());
+    let p = ui.painter();
+    if resp.hovered() {
+        p.rect_filled(rect, CornerRadius::same(6), GLASS_PILL_ACTIVE);
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     mouse_art::draw_navbar_icon(
@@ -410,7 +527,7 @@ fn navbar_icon_button(ui: &mut egui::Ui, icon_kind: &str, tooltip: &str) -> bool
         if resp.hovered() {
             Color32::WHITE
         } else {
-            TEXT_SECONDARY
+            TEXT_PRIMARY
         },
     );
     let clicked = resp.clicked();
@@ -428,6 +545,7 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("ATK HUB Reborn")
+            .with_decorations(false)
             .with_inner_size([1240.0_f32, 740.0_f32])
             .with_min_inner_size([1000.0_f32, 640.0_f32])
             .with_icon(icon),

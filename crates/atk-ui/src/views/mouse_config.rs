@@ -69,9 +69,9 @@ pub fn show_mouse_config(
     state.sync_if_needed(snap);
     let mouse_tex = assets.get_or_load_mouse(ctx, settings.skin).cloned();
 
-    // ── Exact ATK HUB Translucent Left Sidebar (208px) ──────────────────────
+    // ── Exact ATK HUB Translucent Left Sidebar (198px) ──────────────────────
     egui::SidePanel::left("atk_sidebar")
-        .exact_width(208.0_f32)
+        .exact_width(198.0_f32)
         .resizable(false)
         .frame(
             egui::Frame::new()
@@ -285,9 +285,9 @@ fn show_reassign_open_stage(
     mouse_tex: Option<&egui::TextureHandle>,
 ) {
     let avail = ui.available_rect_before_wrap();
-    // Large, commanding mouse proportion matching the ATK HUB screenshot (~58% of canvas height)
-    let mouse_h = (avail.height() * 0.58_f32).clamp(320.0_f32, 460.0_f32);
-    let mouse_center = pos2(avail.center().x, avail.center().y - 24.0_f32);
+    // Large, commanding mouse proportion matching the ATK HUB screenshot (~61% of canvas height)
+    let mouse_h = (avail.height() * 0.61_f32).clamp(350.0_f32, 480.0_f32);
+    let mouse_center = pos2(avail.center().x, avail.center().y - 20.0_f32);
     let m = draw_mouse_visual(ui.painter(), mouse_center, mouse_h, settings.skin, mouse_tex);
 
     let cx = m.center().x;
@@ -295,15 +295,15 @@ fn show_reassign_open_stage(
     let w = m.width();
     let h = m.height();
 
-    // Pinpoint button coordinates aligned to the real A9 Plus NK render
-    let ring_left = pos2(cx - w * 0.08_f32, cy - h * 0.365_f32);
-    let ring_mid = pos2(cx, cy - h * 0.255_f32);
-    let ring_right = pos2(cx + w * 0.28_f32, cy - h * 0.125_f32);
-    let ring_fwd = pos2(cx - w * 0.39_f32, cy - h * 0.12_f32);
-    let ring_back = pos2(cx - w * 0.42_f32, cy + h * 0.015_f32);
-    let ring_dpi = pos2(cx + w * 0.21_f32, cy + h * 0.10_f32);
+    // Exact pinpoint button coordinates aligned to the real A9 Plus NK render
+    let ring_left = pos2(cx - w * 0.085_f32, cy - h * 0.355_f32);
+    let ring_mid = pos2(cx, cy - h * 0.25_f32);
+    let ring_right = pos2(cx + w * 0.265_f32, cy - h * 0.115_f32);
+    let ring_fwd = pos2(cx - w * 0.365_f32, cy - h * 0.115_f32);
+    let ring_back = pos2(cx - w * 0.39_f32, cy + h * 0.015_f32);
+    let ring_dpi = pos2(cx + w * 0.195_f32, cy + h * 0.10_f32);
 
-    let r = 11.5_f32;
+    let r = 10.5_f32;
     for pt in [ring_left, ring_mid, ring_right, ring_fwd, ring_back, ring_dpi] {
         draw_dashed_ring(ui.painter(), pt, r, ATK_ORANGE);
     }
@@ -311,51 +311,57 @@ fn show_reassign_open_stage(
     let b = &snap.config.buttons;
     draw_atk_callout_pill(
         ui.painter(),
-        pos2(ring_left.x - 16.0_f32, ring_left.y),
+        pos2(ring_left.x - 14.0_f32, ring_left.y),
         false,
+        118.0_f32,
         "Botón izquierdo",
         b[0].label_es(),
     );
     draw_atk_callout_pill(
         ui.painter(),
-        pos2(ring_mid.x + 16.0_f32, ring_mid.y),
+        pos2(ring_mid.x + 14.0_f32, ring_mid.y),
         true,
+        110.0_f32,
         "Botón central",
         b[2].label_es(),
     );
     draw_atk_callout_pill(
         ui.painter(),
-        pos2(ring_right.x + 16.0_f32, ring_right.y),
+        pos2(ring_right.x + 14.0_f32, ring_right.y),
         true,
+        114.0_f32,
         "Botón derecho",
         b[1].label_es(),
     );
     draw_atk_callout_pill(
         ui.painter(),
-        pos2(ring_fwd.x - 16.0_f32, ring_fwd.y),
+        pos2(ring_fwd.x - 14.0_f32, ring_fwd.y),
         false,
+        84.0_f32,
         "Avanzar",
         b[4].label_es(),
     );
     draw_atk_callout_pill(
         ui.painter(),
-        pos2(ring_back.x + 16.0_f32, ring_back.y),
+        pos2(ring_back.x + 14.0_f32, ring_back.y),
         true,
+        74.0_f32,
         "Atrás",
         b[3].label_es(),
     );
     draw_atk_callout_pill(
         ui.painter(),
-        pos2(ring_dpi.x + 16.0_f32, ring_dpi.y),
+        pos2(ring_dpi.x + 14.0_f32, ring_dpi.y),
         true,
+        104.0_f32,
         "Ciclo de DPI",
         "Ciclo de DPI",
     );
 
     // Subtle translucent `Restaurar predeterminado` pill at bottom center
     let btn_rect = egui::Rect::from_center_size(
-        pos2(avail.center().x, avail.bottom() - 44.0_f32),
-        vec2(178.0_f32, 34.0_f32),
+        pos2(avail.center().x, avail.bottom() - 42.0_f32),
+        vec2(174.0_f32, 32.0_f32),
     );
     ui.allocate_new_ui(egui::UiBuilder::new().max_rect(btn_rect), |ui| {
         if ui
@@ -368,7 +374,7 @@ fn show_reassign_open_stage(
                 )
                 .fill(GLASS_PILL_ACTIVE)
                 .stroke(Stroke::new(1.0_f32, HAIRLINE))
-                .corner_radius(CornerRadius::same(7)),
+                .corner_radius(CornerRadius::same(6)),
             )
             .clicked()
         {

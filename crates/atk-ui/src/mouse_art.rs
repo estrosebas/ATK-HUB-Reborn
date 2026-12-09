@@ -1,4 +1,4 @@
-use crate::theme::{ATK_ORANGE, STATUS_ERR, STATUS_OK, STATUS_WARN, TEXT_PRIMARY, TEXT_SECONDARY};
+use crate::theme::{ATK_ORANGE, STATUS_ERR, STATUS_OK, STATUS_WARN, TEXT_SECONDARY};
 use crate::views::ConfigTab;
 use atk_protocol::MouseSkin;
 use egui::{
@@ -257,57 +257,57 @@ pub fn draw_dashed_ring(painter: &Painter, center: Pos2, radius: f32, color: Col
 }
 
 /// Draw the exact ATK HUB translucent floating dark button callout card
-/// (two lines: muted grey label on top, crisp white active binding below).
+/// (compact matte charcoal, subtle top rim, muted grey top label + crisp white binding).
 pub fn draw_atk_callout_pill(
     painter: &Painter,
     anchor: Pos2,
     align_left: bool,
+    width: f32,
     top_label: &str,
     bottom_value: &str,
 ) {
-    let w = 114.0_f32;
     let h = 44.0_f32;
     let rect = if align_left {
-        Rect::from_min_size(pos2(anchor.x, anchor.y - h * 0.5_f32), vec2(w, h))
+        Rect::from_min_size(pos2(anchor.x, anchor.y - h * 0.5_f32), vec2(width, h))
     } else {
-        Rect::from_min_size(pos2(anchor.x - w, anchor.y - h * 0.5_f32), vec2(w, h))
+        Rect::from_min_size(pos2(anchor.x - width, anchor.y - h * 0.5_f32), vec2(width, h))
     };
 
     painter.rect_filled(
         rect.translate(vec2(0.0_f32, 3.0_f32)),
-        CornerRadius::same(7),
-        Color32::from_rgba_unmultiplied(0, 0, 0, 95),
+        CornerRadius::same(6),
+        Color32::from_rgba_unmultiplied(0, 0, 0, 110),
     );
     painter.rect_filled(
         rect,
-        CornerRadius::same(7),
-        Color32::from_rgba_unmultiplied(48, 50, 56, 226),
+        CornerRadius::same(6),
+        Color32::from_rgba_unmultiplied(54, 56, 62, 232),
     );
     painter.rect_stroke(
         rect,
-        CornerRadius::same(7),
-        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 16)),
+        CornerRadius::same(6),
+        Stroke::new(1.0_f32, Color32::from_rgba_unmultiplied(255, 255, 255, 20)),
         egui::StrokeKind::Inside,
     );
 
     let (tx, align) = if align_left {
-        (rect.left() + 10.0_f32, Align2::LEFT_TOP)
+        (rect.left() + 11.0_f32, Align2::LEFT_TOP)
     } else {
-        (rect.right() - 10.0_f32, Align2::RIGHT_TOP)
+        (rect.right() - 11.0_f32, Align2::RIGHT_TOP)
     };
     painter.text(
         pos2(tx, rect.top() + 7.0_f32),
         align,
         top_label,
         FontId::proportional(10.5_f32),
-        TEXT_SECONDARY,
+        Color32::from_rgb(176, 180, 188),
     );
     painter.text(
         pos2(tx, rect.top() + 22.0_f32),
         align,
         bottom_value,
         FontId::proportional(12.5_f32),
-        TEXT_PRIMARY,
+        Color32::from_rgb(245, 246, 248),
     );
 }
 

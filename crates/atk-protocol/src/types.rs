@@ -243,27 +243,38 @@ pub enum MouseButtonType {
 }
 
 impl MouseButtonType {
-    pub fn from_bitmouse_byte(b: u8) -> Self {
+    /// Decode BitMouse `button*Type` byte for a given physical slot (`0..5`).
+    /// In BitMouse `GetCurrentMouseConfig`, `0` means the slot's default mouse function!
+    pub fn from_bitmouse_slot_byte(slot: usize, b: u8) -> Self {
+        let default_for_slot = match slot {
+            0 => Self::LeftClick,
+            1 => Self::RightClick,
+            2 => Self::MiddleClick,
+            3 => Self::Back,
+            4 => Self::Forward,
+            _ => Self::DpiCycle,
+        };
         match b {
-            0 => Self::Disabled,
+            0 => default_for_slot,
             1 => Self::LeftClick,
             2 => Self::RightClick,
             3 => Self::MiddleClick,
             4 => Self::Back,
             5 => Self::Forward,
             6 => Self::DpiCycle,
+            0xFF => Self::Disabled,
             other => Self::Custom(other),
         }
     }
 
     pub fn label_es(self) -> &'static str {
         match self {
-            Self::LeftClick => "Clic izquierdo",
-            Self::RightClick => "Clic derecho",
-            Self::MiddleClick => "Clic central",
+            Self::LeftClick => "Botón izquierdo",
+            Self::RightClick => "Botón derecho",
+            Self::MiddleClick => "Botón central",
             Self::Back => "Atrás",
             Self::Forward => "Avanzar",
-            Self::DpiCycle => "Ciclo DPI",
+            Self::DpiCycle => "Ciclo de DPI",
             Self::Disabled => "Desactivado",
             Self::Custom(_) => "Personalizado",
         }

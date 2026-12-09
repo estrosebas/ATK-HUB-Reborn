@@ -1,29 +1,29 @@
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Stroke, Style, Visuals};
 
 // Matte dark fallback when wallpaper = "default"
-pub const BG_CANVAS: Color32 = Color32::from_rgb(13, 14, 17); // #0D0E11
+pub const BG_CANVAS: Color32 = Color32::from_rgb(10, 13, 22);
 
-// Translucent glass layers (premultiplied RGBA) that let full-bleed wallpapers shine through
-pub const GLASS_NAV: Color32 = Color32::from_rgba_premultiplied(6, 8, 14, 150);
-pub const GLASS_SIDEBAR: Color32 = Color32::from_rgba_premultiplied(7, 9, 17, 178);
-pub const GLASS_SURFACE: Color32 = Color32::from_rgba_premultiplied(12, 15, 24, 182);
-pub const GLASS_PILL: Color32 = Color32::from_rgba_premultiplied(22, 22, 22, 22);
-pub const GLASS_PILL_ACTIVE: Color32 = Color32::from_rgba_premultiplied(34, 34, 34, 34);
-pub const GLASS_ELEVATED: Color32 = Color32::from_rgba_premultiplied(29, 32, 42, 210);
+// Deep translucent navy-tinted glass matching original ATK HUB over dark wallpapers
+pub const GLASS_NAV: Color32 = Color32::from_rgba_premultiplied(5, 8, 18, 128);
+pub const GLASS_SIDEBAR: Color32 = Color32::from_rgba_premultiplied(5, 8, 20, 152);
+pub const GLASS_SURFACE: Color32 = Color32::from_rgba_premultiplied(10, 14, 28, 168);
+pub const GLASS_PILL: Color32 = Color32::from_rgba_premultiplied(20, 22, 28, 26);
+pub const GLASS_PILL_ACTIVE: Color32 = Color32::from_rgba_premultiplied(34, 38, 48, 42);
+pub const GLASS_ELEVATED: Color32 = Color32::from_rgba_premultiplied(24, 28, 40, 218);
 
-pub const HAIRLINE: Color32 = Color32::from_rgba_premultiplied(22, 22, 22, 22);
-pub const HAIRLINE_HOVER: Color32 = Color32::from_rgba_premultiplied(64, 64, 64, 64);
+pub const HAIRLINE: Color32 = Color32::from_rgba_premultiplied(18, 20, 26, 20);
+pub const HAIRLINE_HOVER: Color32 = Color32::from_rgba_premultiplied(64, 68, 82, 64);
 
 // Crisp white active control fill
 pub const ACTIVE_BG: Color32 = Color32::from_rgb(243, 244, 246);
-pub const ACTIVE_FG: Color32 = Color32::from_rgb(17, 18, 21);
+pub const ACTIVE_FG: Color32 = Color32::from_rgb(15, 17, 22);
 
 // ATK signature orange — strictly for logo bolt & mouse button dashed rings
 pub const ATK_ORANGE: Color32 = Color32::from_rgb(249, 115, 22);
 
-pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(241, 244, 249);
-pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(172, 180, 194);
-pub const TEXT_MUTED: Color32 = Color32::from_rgb(120, 128, 144);
+pub const TEXT_PRIMARY: Color32 = Color32::from_rgb(240, 243, 248);
+pub const TEXT_SECONDARY: Color32 = Color32::from_rgb(168, 176, 192);
+pub const TEXT_MUTED: Color32 = Color32::from_rgb(112, 122, 140);
 
 pub const STATUS_OK: Color32 = Color32::from_rgb(34, 197, 94);
 pub const STATUS_WARN: Color32 = Color32::from_rgb(245, 158, 11);
@@ -43,9 +43,9 @@ pub fn install_theme(ctx: &egui::Context) {
 
     let mut visuals = Visuals::dark();
     visuals.panel_fill = Color32::TRANSPARENT;
-    visuals.window_fill = Color32::from_rgba_unmultiplied(16, 20, 32, 242);
+    visuals.window_fill = Color32::from_rgba_unmultiplied(12, 16, 28, 244);
     visuals.window_stroke = Stroke::new(1.0_f32, HAIRLINE);
-    visuals.extreme_bg_color = Color32::from_rgba_unmultiplied(12, 15, 24, 200);
+    visuals.extreme_bg_color = Color32::from_rgba_unmultiplied(10, 14, 24, 200);
     visuals.faint_bg_color = GLASS_PILL;
     visuals.selection.bg_fill = ACTIVE_BG;
     visuals.selection.stroke = Stroke::new(1.0_f32, ACTIVE_FG);
@@ -77,7 +77,6 @@ pub fn install_theme(ctx: &egui::Context) {
     ctx.set_style(style);
 }
 
-/// Understated ATK-style toggle switch.
 pub fn toggle_switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
     let desired_size = egui::vec2(40.0_f32, 22.0_f32);
     let (rect, mut response) = ui.allocate_exact_size(desired_size, egui::Sense::click());
@@ -106,7 +105,6 @@ pub fn toggle_switch(ui: &mut egui::Ui, on: &mut bool) -> egui::Response {
     response
 }
 
-/// Subtle translucent flat section (no heavy opaque box border).
 pub fn flat_section() -> egui::Frame {
     egui::Frame::new()
         .fill(GLASS_SURFACE)

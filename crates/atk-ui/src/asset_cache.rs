@@ -10,72 +10,95 @@ use std::thread;
 pub struct WallpaperPreset {
     pub id: &'static str,
     pub label_es: &'static str,
+    pub host: &'static str,
     pub cdn_path: Option<&'static str>,
     pub cache_file: &'static str,
+    /// Exact brightness multiplier (0..=255) matching ATK HUB's `currentEffects.brightness`.
+    pub brightness: u8,
 }
 
 pub const WALLPAPER_PRESETS: &[WallpaperPreset] = &[
     WallpaperPreset {
+        id: "leviatan_3",
+        label_es: "Leviathan Azul (Dragón)",
+        host: "wallpaper.atkgear.com",
+        cdn_path: Some("/download/video/leviatan-3/wallpaper.webp"),
+        cache_file: "leviatan-3.webp",
+        brightness: 192, // 75% exact match to ATK HUB
+    },
+    WallpaperPreset {
         id: "default",
         label_es: "Oscuro predeterminado",
+        host: "",
         cdn_path: None,
         cache_file: "",
+        brightness: 255,
     },
     WallpaperPreset {
-        id: "liweitan",
-        label_es: "Leviathan",
-        cdn_path: Some("/device/ossAssets/theme-background/liweitan-bg.jpg"),
-        cache_file: "liweitan-bg.jpg",
-    },
-    WallpaperPreset {
-        id: "duckbill",
-        label_es: "Duckbill",
-        cdn_path: Some("/device/ossAssets/theme-background/duckbill.png"),
-        cache_file: "duckbill.png",
+        id: "spring",
+        label_es: "Primavera (Oscuro)",
+        host: "bpcdn.atkgear.com",
+        cdn_path: Some("/device/download/presets/assets/spring-bg.webp?v1"),
+        cache_file: "spring-bg.webp",
+        brightness: 220,
     },
     WallpaperPreset {
         id: "aspas",
         label_es: "Aspas",
+        host: "bpcdn.atkgear.com",
         cdn_path: Some("/device/download/presets/assets/aspas-bg.webp?v1"),
         cache_file: "aspas-bg.webp",
-    },
-    WallpaperPreset {
-        id: "spring",
-        label_es: "Primavera",
-        cdn_path: Some("/device/download/presets/assets/spring-bg.webp?v1"),
-        cache_file: "spring-bg.webp",
-    },
-    WallpaperPreset {
-        id: "black-metals",
-        label_es: "ATK Negro Dorado",
-        cdn_path: Some("/device/ossAssets/theme-background/black-metals.png"),
-        cache_file: "black-metals.png",
-    },
-    WallpaperPreset {
-        id: "metal",
-        label_es: "ATK Metal",
-        cdn_path: Some("/device/ossAssets/theme-background/metal.png"),
-        cache_file: "metal.png",
+        brightness: 205,
     },
     WallpaperPreset {
         id: "moon",
         label_es: "Luna",
+        host: "bpcdn.atkgear.com",
         cdn_path: Some("/device/ossAssets/theme-background/moon.webp"),
         cache_file: "moon.webp",
+        brightness: 225,
+    },
+    WallpaperPreset {
+        id: "duckbill",
+        label_es: "Duckbill",
+        host: "bpcdn.atkgear.com",
+        cdn_path: Some("/device/ossAssets/theme-background/duckbill.png"),
+        cache_file: "duckbill.png",
+        brightness: 150,
+    },
+    WallpaperPreset {
+        id: "black-metals",
+        label_es: "ATK Negro Dorado",
+        host: "bpcdn.atkgear.com",
+        cdn_path: Some("/device/ossAssets/theme-background/black-metals.png"),
+        cache_file: "black-metals.png",
+        brightness: 185,
+    },
+    WallpaperPreset {
+        id: "liweitan",
+        label_es: "Leviathan Claro",
+        host: "bpcdn.atkgear.com",
+        cdn_path: Some("/device/ossAssets/theme-background/liweitan-bg.jpg"),
+        cache_file: "liweitan-bg.jpg",
+        brightness: 130,
     },
     WallpaperPreset {
         id: "yinling",
         label_es: "Ala Plateada",
+        host: "bpcdn.atkgear.com",
         cdn_path: Some("/device/ossAssets/theme-background/yinling.png"),
         cache_file: "yinling.png",
-    },
-    WallpaperPreset {
-        id: "hong",
-        label_es: "Arcoíris",
-        cdn_path: Some("/device/ossAssets/theme-background/hong.png"),
-        cache_file: "hong.png",
+        brightness: 145,
     },
 ];
+
+pub fn wallpaper_brightness(id: &str) -> u8 {
+    WALLPAPER_PRESETS
+        .iter()
+        .find(|p| p.id == id)
+        .map(|p| p.brightness)
+        .unwrap_or(192)
+}
 
 enum DecodedKind {
     Mouse(MouseSkin),
@@ -87,8 +110,6 @@ struct DecodedAsset {
     image: ColorImage,
 }
 
-/// Unified asynchronous loader & GPU texture cache for real ATK mouse renders
-/// and full-bleed ATK HUB wallpapers (official CDN + local custom files).
 pub struct AssetCache {
     mouse_textures: HashMap<MouseSkin, TextureHandle>,
     mouse_requested: HashMap<MouseSkin, bool>,
@@ -192,29 +213,32 @@ impl AssetCache {
     }
 }
 
-/// Draw a full-bleed background wallpaper using CSS `object-fit: cover` math (no stretching).
-pub fn draw_cover_wallpaper(painter: &Painter, rect: Rect, tex: &TextureHandle) {
+/// Draw a full-bleed background wallpaper using CSS `object-fit: cover` math with brightness tint.
+pub fn draw_cover_wallpaper(painter: &Painter, rect: Rect, tex: &TextureHandle, brightness: u8) {
     let img = tex.size_vec2();
-    if img.x <= 0.0_f32 || img.y <= 0.0_f32 || rect.width() <= 0.0_f32 || rect.height() <= 0.0_f32 {
+    if img.x <= 0.0_f32
+        || img.y <= 0.0_f32
+        || rect.width() <= 0.0_f32
+        || rect.height() <= 0.0_f32
+    {
         return;
     }
     let img_aspect = img.x / img.y;
     let rect_aspect = rect.width() / rect.height();
 
     let (u0, v0, u1, v1) = if rect_aspect > img_aspect {
-        // Window is wider than image -> crop top/bottom
         let visible_v = img_aspect / rect_aspect;
         let pad = (1.0_f32 - visible_v) * 0.5_f32;
         (0.0_f32, pad, 1.0_f32, 1.0_f32 - pad)
     } else {
-        // Window is taller than image -> crop left/right
         let visible_u = rect_aspect / img_aspect;
         let pad = (1.0_f32 - visible_u) * 0.5_f32;
         (pad, 0.0_f32, 1.0_f32 - pad, 1.0_f32)
     };
 
     let uv = Rect::from_min_max(pos2(u0, v0), pos2(u1, v1));
-    painter.image(tex.id(), rect, uv, Color32::WHITE);
+    let tint = Color32::from_rgb(brightness, brightness, brightness);
+    painter.image(tex.id(), rect, uv, tint);
 }
 
 fn decode_image(bytes: &[u8]) -> Option<ColorImage> {
@@ -243,7 +267,7 @@ fn load_preset_wallpaper_bytes(id: &str) -> Option<Vec<u8>> {
         }
     }
 
-    if let Ok(bytes) = http_get_bytes("bpcdn.atkgear.com", cdn) {
+    if let Ok(bytes) = http_get_bytes(preset.host, cdn) {
         if bytes.len() > 2048 {
             let _ = std::fs::create_dir_all(&dir);
             let _ = std::fs::write(&cached, &bytes);

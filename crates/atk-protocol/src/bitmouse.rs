@@ -456,11 +456,11 @@ pub fn parse_current_config(rx: &[u8; 64]) -> MouseConfig {
     cfg.sensor_sleep_sec = u16::from_le_bytes([rx[16], rx[17]]);
     cfg.debounce_ms = rx[18];
     cfg.buttons = [
-        MouseButtonType::from_bitmouse_byte(rx[19]),
-        MouseButtonType::from_bitmouse_byte(rx[20]),
-        MouseButtonType::from_bitmouse_byte(rx[21]),
-        MouseButtonType::from_bitmouse_byte(rx[22]),
-        MouseButtonType::from_bitmouse_byte(rx[23]),
+        MouseButtonType::from_bitmouse_slot_byte(0, rx[19]),
+        MouseButtonType::from_bitmouse_slot_byte(1, rx[20]),
+        MouseButtonType::from_bitmouse_slot_byte(2, rx[21]),
+        MouseButtonType::from_bitmouse_slot_byte(3, rx[22]),
+        MouseButtonType::from_bitmouse_slot_byte(4, rx[23]),
     ];
     cfg.dpi_toggle_enabled = rx[24] != 0;
     cfg

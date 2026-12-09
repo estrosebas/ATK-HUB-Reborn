@@ -14,7 +14,7 @@ pub struct AppSettings {
 }
 
 fn default_wallpaper() -> String {
-    "liweitan".to_string()
+    "leviatan_3".to_string()
 }
 
 impl Default for AppSettings {
