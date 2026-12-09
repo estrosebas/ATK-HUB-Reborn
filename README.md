@@ -1,6 +1,19 @@
-# ATK HUB Reborn
+<p align="center">
+  <img src="docs/banner.jpg" alt="ATK HUB Reborn — 100% Native Rust" width="100%" />
+</p>
 
-Controlador **100% nativo en Rust (`egui` / `eframe`)** para periféricos **ATK / VXE / VGN** en Windows — sin Electron, sin Chromium, sin WebView2 y en español completo.
+<h1 align="center">ATK HUB Reborn</h1>
+
+<p align="center">
+  Controlador <strong>100% nativo en Rust (<code>egui</code> / <code>eframe</code>)</strong> para periféricos <strong>ATK / VXE / VGN</strong> en Windows — sin Electron, sin Chromium, sin WebView2 y en español completo.
+</p>
+
+<p align="center">
+  <a href="https://github.com/estrosebas/ATK-HUB-Reborn/releases/latest"><img src="https://img.shields.io/github/v/release/estrosebas/ATK-HUB-Reborn?style=flat-square&color=F97316" alt="Release" /></a>
+  <img src="https://img.shields.io/badge/Rust-100%25%20Nativo-F97316?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
+  <img src="https://img.shields.io/badge/RAM-~85%20MB-22C55E?style=flat-square" alt="RAM" />
+  <img src="https://img.shields.io/badge/Licencia-MIT-64748B?style=flat-square" alt="MIT" />
+</p>
 
 ---
 
@@ -14,6 +27,22 @@ Controlador **100% nativo en Rust (`egui` / `eframe`)** para periféricos **ATK 
 | **Procesos en segundo plano** | 6–9 procesos | 7 procesos | **1 proceso** |
 | **Comunicación USB / HID** | WebHID + Node | Rust `hidapi` | **Rust `hidapi` doble handle (0 latencia)** |
 | **Idioma** | Inglés / Chino | Parcheado | **Español nativo** |
+
+---
+
+## Comparación visual (Original vs ATK HUB Reborn)
+
+| Vista | ATK HUB Original (Electron · ~1 GB RAM) | ATK HUB Reborn (Rust Nativo · ~85 MB RAM) |
+| :--- | :---: | :---: |
+| **Inicio** | ![Original Inicio](docs/screenshots/original-home.jpg) | ![Reborn Inicio](docs/screenshots/reborn-home.jpg) |
+| **Ajustes de reasignación** | ![Original Reasignación](docs/screenshots/original-reassign.jpg) | ![Reborn Reasignación](docs/screenshots/reborn-reassign.jpg) |
+| **Ajustes de parámetros** | ![Original Parámetros](docs/screenshots/original-params.jpg) | ![Reborn Parámetros](docs/screenshots/reborn-params.jpg) |
+
+### Personalización integrada (Skins + Fondos de pantalla)
+
+| Selector de color del ratón | Selector de fondos oficiales y locales |
+| :---: | :---: |
+| ![Skin Negro](docs/screenshots/reborn-home-black.jpg) | ![Selector de fondos](docs/screenshots/reborn-wallpapers.jpg) |
 
 ---
 
