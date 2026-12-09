@@ -1,5 +1,5 @@
 use tray_icon::menu::{Menu, MenuEvent, MenuItem};
-use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
+use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
 
 const ICON_64_RGBA: &[u8] = include_bytes!("../assets/icon_64.rgba");
 
@@ -50,12 +50,28 @@ impl SystemTray {
     }
 
     pub fn poll_action(&self) -> Option<TrayAction> {
+        // 1. Context menu clicks (`Abrir ATK HUB Reborn` / `Salir`)
         if let Ok(ev) = MenuEvent::receiver().try_recv() {
             if ev.id == self.show_id {
                 return Some(TrayAction::Show);
             }
             if ev.id == self.quit_id {
                 return Some(TrayAction::Quit);
+            }
+        }
+        // 2. Left click or double click on the tray icon restores the window immediately
+        while let Ok(ev) = TrayIconEvent::receiver().try_recv() {
+            match ev {
+                TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                }
+                | TrayIconEvent::DoubleClick {
+                    button: MouseButton::Left,
+                    ..
+                } => return Some(TrayAction::Show),
+                _ => {}
             }
         }
         None

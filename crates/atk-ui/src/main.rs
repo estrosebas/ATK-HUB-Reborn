@@ -32,6 +32,7 @@ struct AtkHubRebornApp {
     tray: Option<SystemTray>,
     assets: AssetCache,
     wallpaper_picker_open: bool,
+    allow_exit: bool,
 }
 
 impl AtkHubRebornApp {
@@ -52,6 +53,7 @@ impl AtkHubRebornApp {
             tray,
             assets,
             wallpaper_picker_open: false,
+            allow_exit: false,
         }
     }
 }
@@ -81,9 +83,18 @@ impl eframe::App for AtkHubRebornApp {
                         ctx.send_viewport_cmd(ViewportCommand::Focus);
                     }
                     TrayAction::Quit => {
+                        self.allow_exit = true;
                         ctx.send_viewport_cmd(ViewportCommand::Close);
                     }
                 }
+            }
+        }
+
+        // Intercept OS/Alt+F4 close requests when minimize-to-tray is enabled (like original ATK HUB)
+        if ctx.input(|i| i.viewport().close_requested()) {
+            if !self.allow_exit && self.settings.minimize_to_tray && self.tray.is_some() {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+                ctx.send_viewport_cmd(ViewportCommand::Visible(false));
             }
         }
 
@@ -260,9 +271,23 @@ impl eframe::App for AtkHubRebornApp {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 2.0_f32;
 
-                        // Close button `×`
-                        if window_ctrl_button(ui, "×", true, "Cerrar") {
-                            ctx.send_viewport_cmd(ViewportCommand::Close);
+                        // Close button `×` (hides to system tray if enabled, just like original ATK HUB)
+                        if window_ctrl_button(
+                            ui,
+                            "×",
+                            true,
+                            if self.settings.minimize_to_tray {
+                                "Minimizar a la bandeja del sistema"
+                            } else {
+                                "Cerrar"
+                            },
+                        ) {
+                            if self.settings.minimize_to_tray && self.tray.is_some() {
+                                ctx.send_viewport_cmd(ViewportCommand::Visible(false));
+                            } else {
+                                self.allow_exit = true;
+                                ctx.send_viewport_cmd(ViewportCommand::Close);
+                            }
                         }
                         // Maximize / Restore `□`
                         let is_max = ctx.input(|i| i.viewport().maximized.unwrap_or(false));

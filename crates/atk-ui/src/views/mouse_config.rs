@@ -1447,6 +1447,19 @@ fn show_other_view(
                     }
                 }
             });
+
+            draw_hairline(ui);
+            let mut min_tray = settings.minimize_to_tray;
+            setting_toggle_row(
+                ui,
+                "Minimizar a la bandeja al cerrar",
+                "Al pulsar × la ventana se oculta en el icono de la bandeja (igual que ATK HUB).",
+                &mut min_tray,
+            );
+            if min_tray != settings.minimize_to_tray {
+                settings.minimize_to_tray = min_tray;
+                settings.save();
+            }
         });
     });
 }
@@ -1481,12 +1494,4 @@ fn kv_row(ui: &mut egui::Ui, key: &str, val: &str) {
             );
         });
     });
-}
-
-fn format_sleep_time(sec: u16) -> String {
-    if sec < 60 {
-        format!("{sec} s")
-    } else {
-        format!("{} min", sec / 60)
-    }
 }
