@@ -19,7 +19,7 @@ pub fn show_home(
     let avail = ui.available_rect_before_wrap();
 
     let center_y = avail.center().y - 16.0_f32;
-    let card_size = vec2(336.0_f32, 404.0_f32);
+    let card_size = vec2(320.0_f32, 392.0_f32);
     let card_rect = egui::Rect::from_center_size(pos2(avail.center().x, center_y), card_size);
 
     match (&snap.identity, &snap.state) {

@@ -235,19 +235,29 @@ pub fn show_mouse_config(
                 }
             }
 
-            // Bottom pinned row matching ATK HUB (`Informar de un error`)
+            // Bottom pinned row matching ATK HUB (`Informar de un error` + sidebar icon)
             ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
-                ui.horizontal(|ui| {
-                    ui.add_space(4.0_f32);
-                    ui.label(
-                        RichText::new(format!(
-                            "FW {} · {}",
-                            snap.config.mouse_firmware, snap.config.dongle_firmware
-                        ))
-                        .size(11.0_f32)
-                        .color(TEXT_MUTED),
-                    );
-                });
+                let (foot_r, _) =
+                    ui.allocate_exact_size(vec2(ui.available_width(), 26.0_f32), Sense::hover());
+                let p = ui.painter();
+                p.text(
+                    pos2(foot_r.left() + 4.0_f32, foot_r.center().y),
+                    Align2::LEFT_CENTER,
+                    "Informar de un error",
+                    FontId::proportional(11.5_f32),
+                    TEXT_MUTED,
+                );
+                // Sidebar collapse rectangle icon on bottom-right
+                let ic = egui::Rect::from_center_size(
+                    pos2(foot_r.right() - 10.0_f32, foot_r.center().y),
+                    vec2(14.0_f32, 12.0_f32),
+                );
+                let st = Stroke::new(1.2_f32, TEXT_SECONDARY);
+                p.rect_stroke(ic, CornerRadius::same(2), st, egui::StrokeKind::Inside);
+                p.line_segment(
+                    [pos2(ic.left() + 4.5_f32, ic.top()), pos2(ic.left() + 4.5_f32, ic.bottom())],
+                    st,
+                );
             });
         });
 

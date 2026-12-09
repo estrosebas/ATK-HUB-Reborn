@@ -136,55 +136,75 @@ impl eframe::App for AtkHubRebornApp {
                 }
 
                 ui.horizontal_centered(|ui| {
-                    // Left pill: `[⚡ ATK GEAR | ↩ Inicio]`
-                    let (brand_rect, brand_resp) =
-                        ui.allocate_exact_size(vec2(170.0_f32, 28.0_f32), Sense::click());
-                    let p = ui.painter();
-                    let pill_fill = if self.screen == Screen::Home || brand_resp.hovered() {
-                        GLASS_PILL_ACTIVE
+                    if self.screen == Screen::Home {
+                        // On Home screen, original ATK HUB shows just `[⚡ ATK GEAR]` with no pill!
+                        let (logo_r, _) =
+                            ui.allocate_exact_size(vec2(104.0_f32, 28.0_f32), Sense::hover());
+                        let p = ui.painter();
+                        mouse_art::draw_atk_logo(
+                            p,
+                            pos2(logo_r.left() + 10.0_f32, logo_r.center().y),
+                            16.0_f32,
+                            ATK_ORANGE,
+                        );
+                        p.text(
+                            pos2(logo_r.left() + 24.0_f32, logo_r.center().y),
+                            Align2::LEFT_CENTER,
+                            "ATK GEAR",
+                            FontId::proportional(11.5_f32),
+                            TEXT_PRIMARY,
+                        );
                     } else {
-                        GLASS_PILL
-                    };
-                    p.rect_filled(brand_rect, CornerRadius::same(14), pill_fill);
-                    mouse_art::draw_atk_logo(
-                        p,
-                        pos2(brand_rect.left() + 16.0_f32, brand_rect.center().y),
-                        15.0_f32,
-                        ATK_ORANGE,
-                    );
-                    p.text(
-                        pos2(brand_rect.left() + 29.0_f32, brand_rect.center().y),
-                        Align2::LEFT_CENTER,
-                        "ATK GEAR",
-                        FontId::proportional(11.0_f32),
-                        TEXT_PRIMARY,
-                    );
-                    let sep_x = brand_rect.left() + 96.0_f32;
-                    p.line_segment(
-                        [
-                            pos2(sep_x, brand_rect.top() + 7.0_f32),
-                            pos2(sep_x, brand_rect.bottom() - 7.0_f32),
-                        ],
-                        Stroke::new(1.0_f32, HAIRLINE),
-                    );
-                    mouse_art::draw_navbar_icon(
-                        p,
-                        pos2(sep_x + 15.0_f32, brand_rect.center().y),
-                        "home_back",
-                        TEXT_PRIMARY,
-                    );
-                    p.text(
-                        pos2(sep_x + 27.0_f32, brand_rect.center().y),
-                        Align2::LEFT_CENTER,
-                        "Inicio",
-                        FontId::proportional(12.0_f32),
-                        TEXT_PRIMARY,
-                    );
-                    if brand_resp.hovered() {
-                        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                    }
-                    if brand_resp.clicked() {
-                        self.screen = Screen::Home;
+                        // On Device Config screen, exact pill `[⚡ ATK GEAR | ↩ Inicio]`
+                        let (brand_rect, brand_resp) =
+                            ui.allocate_exact_size(vec2(170.0_f32, 28.0_f32), Sense::click());
+                        let p = ui.painter();
+                        let pill_fill = if brand_resp.hovered() {
+                            GLASS_PILL_ACTIVE
+                        } else {
+                            GLASS_PILL
+                        };
+                        p.rect_filled(brand_rect, CornerRadius::same(14), pill_fill);
+                        mouse_art::draw_atk_logo(
+                            p,
+                            pos2(brand_rect.left() + 16.0_f32, brand_rect.center().y),
+                            15.0_f32,
+                            ATK_ORANGE,
+                        );
+                        p.text(
+                            pos2(brand_rect.left() + 29.0_f32, brand_rect.center().y),
+                            Align2::LEFT_CENTER,
+                            "ATK GEAR",
+                            FontId::proportional(11.0_f32),
+                            TEXT_PRIMARY,
+                        );
+                        let sep_x = brand_rect.left() + 96.0_f32;
+                        p.line_segment(
+                            [
+                                pos2(sep_x, brand_rect.top() + 7.0_f32),
+                                pos2(sep_x, brand_rect.bottom() - 7.0_f32),
+                            ],
+                            Stroke::new(1.0_f32, HAIRLINE),
+                        );
+                        mouse_art::draw_navbar_icon(
+                            p,
+                            pos2(sep_x + 15.0_f32, brand_rect.center().y),
+                            "home_back",
+                            TEXT_PRIMARY,
+                        );
+                        p.text(
+                            pos2(sep_x + 27.0_f32, brand_rect.center().y),
+                            Align2::LEFT_CENTER,
+                            "Inicio",
+                            FontId::proportional(12.0_f32),
+                            TEXT_PRIMARY,
+                        );
+                        if brand_resp.hovered() {
+                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                        }
+                        if brand_resp.clicked() {
+                            self.screen = Screen::Home;
+                        }
                     }
 
                     // Active device tab pill (`ATK A9 Plus ...   ×`)
